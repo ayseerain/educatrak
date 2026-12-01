@@ -1,4 +1,5 @@
 import { BackButton } from "@/components/ui/BackButton";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { cn } from "@/lib/cn";
 import { Button, buttonVariants } from "@/components/ui/Button";
 import { DropdownSelect } from "@/components/ui/DropdownSelect";
@@ -22,7 +23,7 @@ import type { AuthenticatedUser } from "@/lib/types";
 
 const billingFilterDefaults = { query: "", schoolYear: "current", grade: "", status: "", minimumBalance: "", maximumBalance: "" };
 
-export function LiveBillingAccounts() {
+export function LiveBillingAccounts({ user }: { user: AuthenticatedUser }) {
   const filters = useTableFilters(billingFilterDefaults);
   const { query, schoolYear, grade, status, minimumBalance, maximumBalance } = filters.applied;
   const minimumBalanceCents = minimumBalance.trim() ? Math.round(Number(minimumBalance) * 100) : undefined;
@@ -32,7 +33,7 @@ export function LiveBillingAccounts() {
   const schoolYearOptions = [{ value: "current", label: "Current school year" }, { value: "all", label: "All school years" }, ...(accounts.data?.schoolYears ?? []).filter((year) => year.id !== accounts.data?.currentSchoolYearId).map((year) => ({ value: year.id, label: year.label }))];
 
   return <>
-    <div className="page-header-card mb-5"><h1 className="text-2xl font-bold tracking-tight text-text-primary">Accounts</h1><p className="mt-1 text-sm text-text-secondary">Search and review student billing accounts.</p></div>
+    <PageHeader title="Accounts" description="Search and review student billing accounts." action={can(user, "account.create") ? <Link className={buttonVariants({ variant: "primary" })} to="/accounts/new">Create account</Link> : undefined} />
     <Card className="account-list p-0">
       <div className="border-b border-border px-5 py-3"><TableFilters embedded scope="Billing accounts" defaults={billingFilterDefaults} draft={filters.draft} applied={filters.applied} search={{ key: "query", label: "Search billing accounts", placeholder: "Name or LRN" }} fields={[
       { key: "schoolYear", label: "School year", type: "select", options: schoolYearOptions },

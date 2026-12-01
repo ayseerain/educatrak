@@ -21,6 +21,7 @@ export interface ViewTabItem {
  * alone). ARIA tabs with Arrow/Home/End; 44px tall on phones.
  */
 export function ViewTabs({ label, items, className }: { label: string; items: ViewTabItem[]; className?: string }) {
+  const trackRef = useRef<HTMLDivElement>(null);
   const refs = useRef<Array<HTMLElement | null>>([]);
   const selectedIndex = items.findIndex((item) => item.selected);
   const [indicator, setIndicator] = useState(() => lastIndicator.get(label) ?? null);
@@ -35,9 +36,14 @@ export function ViewTabs({ label, items, className }: { label: string; items: Vi
       setIndicator(next);
     }
     const frame = window.requestAnimationFrame(measure);
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    if (trackRef.current) observer?.observe(trackRef.current);
+    const tab = refs.current[selectedIndex];
+    if (tab) observer?.observe(tab);
     window.addEventListener("resize", measure);
     return () => {
       window.cancelAnimationFrame(frame);
+      observer?.disconnect();
       window.removeEventListener("resize", measure);
     };
   }, [label, selectedIndex]);
@@ -52,7 +58,7 @@ export function ViewTabs({ label, items, className }: { label: string; items: Vi
   }
 
   return (
-    <div role="tablist" aria-label={label} className={cn("relative mb-5 flex gap-1 rounded-md border border-border bg-surface p-1 sm:inline-flex", className)}>
+    <div ref={trackRef} role="tablist" aria-label={label} className={cn("relative mb-5 flex gap-1 rounded-md border border-border bg-surface p-1 sm:inline-flex", className)}>
       {indicator && selectedIndex >= 0 && (
         <span
           aria-hidden="true"

@@ -10,6 +10,7 @@ use App\Models\GradeLevel;
 use App\Models\Guardian;
 use App\Models\Installment;
 use App\Models\PaymentPlan;
+use App\Models\PaymentPlanInstallment;
 use App\Models\SchoolYear;
 use App\Models\Section;
 use App\Models\Student;
@@ -41,10 +42,36 @@ class DemoDataSeeder extends Seeder
                 ['label' => 'SY 2026-2027'],
                 ['starts_on' => '2026-06-01', 'ends_on' => '2027-05-31', 'is_current' => true],
             );
-            $plan = PaymentPlan::query()->updateOrCreate(
-                ['name' => 'Four-installment demo plan'],
-                ['down_payment_type' => 'amount', 'down_payment_value' => 25_000, 'active' => true],
-            );
+            $plan = null;
+            foreach ([
+                ['name' => 'Full payment demo plan', 'down_payment_type' => 'amount', 'down_payment_value' => 0, 'installments' => [
+                    ['label' => 'Full payment', 'due_day_offset' => 0, 'percent_of_remaining_basis_points' => 10_000],
+                ]],
+                ['name' => 'Semestral demo plan', 'down_payment_type' => 'amount', 'down_payment_value' => 0, 'installments' => [
+                    ['label' => 'First semester', 'due_day_offset' => 0, 'percent_of_remaining_basis_points' => 5_000],
+                    ['label' => 'Second semester', 'due_day_offset' => 180, 'percent_of_remaining_basis_points' => 5_000],
+                ]],
+                ['name' => 'Four-installment demo plan', 'down_payment_type' => 'amount', 'down_payment_value' => 25_000, 'installments' => [
+                    ['label' => 'Installment 1', 'due_day_offset' => 30, 'percent_of_remaining_basis_points' => 2_500],
+                    ['label' => 'Installment 2', 'due_day_offset' => 60, 'percent_of_remaining_basis_points' => 2_500],
+                    ['label' => 'Installment 3', 'due_day_offset' => 90, 'percent_of_remaining_basis_points' => 2_500],
+                    ['label' => 'Installment 4', 'due_day_offset' => 120, 'percent_of_remaining_basis_points' => 2_500],
+                ]],
+            ] as $definition) {
+                $paymentPlan = PaymentPlan::query()->updateOrCreate(
+                    ['name' => $definition['name']],
+                    ['down_payment_type' => $definition['down_payment_type'], 'down_payment_value' => $definition['down_payment_value'], 'active' => true],
+                );
+                foreach ($definition['installments'] as $index => $installment) {
+                    PaymentPlanInstallment::query()->updateOrCreate(
+                        ['payment_plan_id' => $paymentPlan->id, 'sequence' => $index + 1],
+                        $installment,
+                    );
+                }
+                if ($definition['name'] === 'Four-installment demo plan') {
+                    $plan = $paymentPlan;
+                }
+            }
 
             foreach ([
                 ['lrn' => '910000000001', 'name' => 'Amara Villanueva (sample)', 'grade' => 'Grade 7', 'section' => 'Olive', 'balance' => 125_000, 'total' => 1_250_000, 'paid' => 1_125_000, 'status' => 'due_soon', 'email' => 'amara.guardian@example.test'],

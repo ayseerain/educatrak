@@ -58,6 +58,32 @@ class BackupReadTest extends TestCase
         $this->actingAs(User::factory()->create(['role' => UserRole::SuperAdmin]))->getJson('/api/backups')->assertOk();
     }
 
+    public function test_only_backup_managers_receive_the_configured_destination_path(): void
+    {
+        $administrator = User::factory()->create(['role' => UserRole::Admin]);
+        $superAdmin = User::factory()->create(['role' => UserRole::SuperAdmin]);
+
+        $this->actingAs($administrator)->getJson('/api/backups')
+            ->assertOk()
+            ->assertJsonPath('meta.destinationPath', realpath($this->destination));
+
+        $response = $this->actingAs($superAdmin)->getJson('/api/backups')->assertOk();
+        $this->assertArrayNotHasKey('destinationPath', $response->json('meta'));
+
+        config(['educatrak.backup.destination' => null]);
+        $this->actingAs($administrator)->getJson('/api/backups')
+            ->assertOk()
+            ->assertJsonPath('meta.destinationPath', null)
+            ->assertJsonPath('meta.manualBackupAvailable', false);
+
+        $missingDestination = $this->destination.DIRECTORY_SEPARATOR.'missing';
+        config(['educatrak.backup.destination' => $missingDestination]);
+        $this->actingAs($administrator)->getJson('/api/backups')
+            ->assertOk()
+            ->assertJsonPath('meta.destinationPath', $missingDestination)
+            ->assertJsonPath('meta.manualBackupAvailable', false);
+    }
+
     public function test_non_administrators_cannot_view_backup_history(): void
     {
         $this->actingAs(User::factory()->create(['role' => UserRole::Accounting]))

@@ -19,6 +19,7 @@ import { ErrorState } from "@/components/ui/ErrorState";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { TableActionButton, TableActionGroup } from "@/components/ui/TableActionButton";
+import { ViewTabs } from "@/components/ui/ViewTabs";
 import { useClientPagination } from "@/components/ui/useClientPagination";
 import { LivePaymentPlans } from "@/features/operations/LivePaymentPlans";
 import { centavos, format, parse } from "@/lib/money";
@@ -30,6 +31,10 @@ function FinanceSettingsHeader({ title, editable, section }: { title: string; ed
       <h1 className="text-2xl font-bold tracking-tight text-text-primary">{title}</h1>
       <p className="mt-1 text-sm text-text-secondary">Persisted finance configuration for the school.</p>
     </div>
+    <ViewTabs label="Finance settings views" className="mb-4" items={[
+      { key: "/settings/fees", label: "Fees", selected: section === "fees", to: "/settings/fees" },
+      { key: "/settings/plans", label: "Plans", selected: section === "plans", to: "/settings/plans" },
+    ]} />
     <Card className="mb-4 p-5">
       <p className="text-sm text-text-secondary">
         {section === "fees" && editable

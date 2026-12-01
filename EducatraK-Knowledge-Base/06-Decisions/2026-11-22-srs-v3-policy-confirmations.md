@@ -241,3 +241,12 @@ Implement only after the cutover date, this exception, the reconciliation and co
 - Repeated posting and concurrent posting do not duplicate anything.
 - A mid-batch failure rolls back the whole batch.
 - The preparer and unauthorized roles are denied.
+
+## Backup review dialog and destination visibility — Tuesday, December 01, 2026 — 11:23:10 +08:00
+
+**Authority:** Project-owner responses in the Phase 5D Backups page continuation.
+
+- Before an Administrator requests a manual backup, show a review dialog with the server's configured destination and available backup settings. A separate confirmation starts the existing `POST /api/backups` request.
+- The destination remains server-configured. Administrators do not choose or change it for each run.
+- The full configured destination folder path is visible to Administrators with `backup.manage` only. Super Admin remains read-only and does not receive that path from `GET /api/backups`.
+- When the executor is unavailable, Administrator may inspect the requirements and reason but cannot submit a backup request. This decision does not approve a destination, enable rotation, or authorize an application-generated backup.

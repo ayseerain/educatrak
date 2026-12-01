@@ -135,6 +135,17 @@ describe("live account wizard", () => {
     expect(fetchMock.mock.calls.some(([url]) => url === "/api/billing-accounts/preview")).toBe(false);
   });
 
+  it("does not offer an active plan with no installments or request its preview", async () => {
+    const user = userEvent.setup();
+    const fetchMock = stubApi({ options: { ...options, paymentPlans: [{ ...options.paymentPlans[0], installments: [] }] } });
+    renderWizard();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("The active payment plans have no installments.");
+    await pickStudent(user);
+    expect(screen.queryByRole("button", { name: "Payment plan" })).not.toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([url]) => url === "/api/billing-accounts/preview")).toBe(false);
+  });
+
   it("keeps the wizard open with the error when create is rejected", async () => {
     const user = userEvent.setup();
     stubApi({ create: () => json(422, { message: "Invalid.", errors: { student_id: ["This student already has a billing account for this school year."] } }) });

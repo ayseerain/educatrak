@@ -42,6 +42,7 @@ import { SystemSettingsTabs } from "@/features/operations/LiveSystemSettingsPage
 import { formatDate } from "@/lib/dates";
 
 const LOCKED_HINT = "Locked: billing accounts exist for this school year.";
+const ARCHIVE_VIEW_TABS_CLASS = "grid w-full grid-cols-2 sm:inline-grid sm:w-[19rem]";
 
 interface FieldSpec {
   name: string;
@@ -351,7 +352,7 @@ function GradeLevelsCard({ grades, editable, open, confirm, view, setView, selec
       </div>
       {editable && <Button type="button" onClick={addSection}>Add section</Button>}
     </div>
-    <div className="mt-4"><ViewTabs label="Section views" items={(["active", "archived"] as const).map((option) => ({ key: option, label: option === "active" ? "Active" : "Archived", selected: view === option, onSelect: () => { setView(option); sections.setPage(1); } }))} /></div>
+    <div className="mt-4"><ViewTabs label="Section views" className={ARCHIVE_VIEW_TABS_CLASS} items={(["active", "archived"] as const).map((option) => ({ key: option, label: option === "active" ? "Active" : "Archived", selected: view === option, onSelect: () => { setView(option); sections.setPage(1); } }))} /></div>
     {grades.length === 0
       ? <div className="mt-4"><EmptyState message="No grade levels are configured." /></div>
       : <><div className="max-w-sm"><label className="block text-sm font-medium" htmlFor="school-grade-selector">Grade level</label><DropdownSelect id="school-grade-selector" aria-label="Grade level" value={selectedGrade?.id ?? ""} options={grades.map((grade) => ({ value: grade.id, label: grade.name }))} onChange={(id) => { setSelectedGradeId(id); sections.setPage(1); }} className="mt-1 w-full" align="start" /></div>
@@ -408,7 +409,7 @@ export function LiveSchoolStructurePage({ editable }: { editable: boolean }) {
     {feedback && <p role="status" className="mb-4 text-sm text-brand-green-dark">{feedback}</p>}
     <section aria-labelledby="school-years-heading" className="mb-6">
       <h2 id="school-years-heading" className="mb-3 text-lg font-semibold text-text-primary">School years</h2>
-      <ViewTabs label="School year views" items={(["active", "archived"] as const).map((option) => ({ key: option, label: option === "active" ? "Active" : "Archived", selected: yearView === option, onSelect: () => { setYearView(option); yearPagination.setPage(1); setFeedback(""); } }))} />
+      <ViewTabs label="School year views" className={ARCHIVE_VIEW_TABS_CLASS} items={(["active", "archived"] as const).map((option) => ({ key: option, label: option === "active" ? "Active" : "Archived", selected: yearView === option, onSelect: () => { setYearView(option); yearPagination.setPage(1); setFeedback(""); } }))} />
       {years.isPending && <LoadingState message="Loading school years…" layout="table" columns={4} />}
       {years.isError && <ErrorState message={years.error.message} onRetry={() => void years.refetch()} />}
       {years.data && (years.data.length === 0

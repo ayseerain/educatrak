@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { SettingsPage } from "@/features/operations/OperationalPages";
 
 describe("live finance settings", () => {
@@ -19,6 +19,32 @@ describe("live finance settings", () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     return render(<QueryClientProvider client={queryClient}><MemoryRouter><SettingsPage section={section} editable={editable} /></MemoryRouter></QueryClientProvider>);
   }
+
+  it("lets Accounting switch between Fees and Plans in live settings", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn().mockImplementation(async (url: string) => {
+      if (url === "/api/settings/finance/fees" || url === "/api/settings/finance/plans") {
+        return { ok: true, status: 200, json: async () => ({ data: [] }) };
+      }
+      throw new Error(`Unexpected request: ${url}`);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={queryClient}><MemoryRouter initialEntries={["/settings/fees"]}><Routes>
+      <Route path="/settings/fees" element={<SettingsPage section="fees" editable />} />
+      <Route path="/settings/plans" element={<SettingsPage section="plans" editable />} />
+    </Routes></MemoryRouter></QueryClientProvider>);
+
+    expect(screen.getByRole("tablist", { name: "Finance settings views" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Fees" })).toHaveAttribute("aria-selected", "true");
+    await user.click(screen.getByRole("tab", { name: "Plans" }));
+    expect(screen.getByRole("heading", { name: "Plans" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Plans" })).toHaveAttribute("aria-selected", "true");
+    await user.click(screen.getByRole("tab", { name: "Fees" }));
+    expect(screen.getByRole("heading", { name: "Fees" })).toBeInTheDocument();
+    expect(screen.getByRole("tablist", { name: "Finance settings views" })).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith("/api/settings/finance/plans", expect.anything());
+  });
 
   it("shows persisted fee schedules to read-only roles without mock edit actions", async () => {
     const fetchMock = vi.fn().mockResolvedValue({

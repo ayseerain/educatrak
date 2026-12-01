@@ -51,6 +51,17 @@ class DatabaseBackupService
         return $free === false ? null : (int) $free;
     }
 
+    /** The configured folder is disclosed only by the controller to backup managers. */
+    public function configuredDestinationPath(): ?string
+    {
+        $configured = (string) config('educatrak.backup.destination');
+        if ($configured === '') {
+            return null;
+        }
+
+        return realpath($configured) ?: $configured;
+    }
+
     /** Returns null when another backup holds the shared lock. */
     public function run(string $trigger, ?User $requestedBy = null): ?BackupRecord
     {

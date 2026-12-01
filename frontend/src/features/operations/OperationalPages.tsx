@@ -2,6 +2,7 @@
 // Route and role behavior is covered at the component boundary until API types land.
 import {
   useEffect,
+  useRef,
   useState,
   type FormEvent,
   type KeyboardEvent,
@@ -86,8 +87,9 @@ import { format, centavos, parse as parseMoney } from "@/lib/money";
 import { roleLabel, useSession } from "@/auth/session";
 import { cn } from "@/lib/cn";
 import { getStatusPresentation } from "@/lib/status";
-import { CashierApiError, isLiveCashierApiEnabled, recordCashPaymentForStudent, type NotificationChannel, type PaymentRecord, type SavedCashPayment } from "@/api/cashierApi";
+import { isLiveCashierApiEnabled, recordCashPaymentForStudent, type NotificationChannel, type PaymentRecord, type SavedCashPayment } from "@/api/cashierApi";
 import { getBackupOverview, runManualBackup } from "@/api/backupApi";
+import { BackupReviewDialog } from "@/features/operations/BackupReviewDialog";
 import { LedgerImportDetailPage, LedgerImportListPage } from "@/features/ledgerImport/LedgerImportPages";
 import { listBackupRecords as listMockBackupRecords } from "@/api/mockAdapter";
 import { LiveUsersPage } from "@/features/operations/LiveUsersPage";
@@ -972,7 +974,7 @@ function StudentProfileField({ label, value }: { label: string; value: ReactNode
 const mockAccountFilters = { query: "", schoolYear: "", grade: "", status: "", minimumBalance: "", maximumBalance: "" };
 
 export function AccountsPage({ user }: { user: AuthenticatedUser }) {
-  if (isLiveCashierApiEnabled()) return <LiveBillingAccounts />;
+  if (isLiveCashierApiEnabled()) return <LiveBillingAccounts user={user} />;
   const navigate = useNavigate();
   const filters = useTableFilters(mockAccountFilters);
   const visibleAccounts = billingAccounts.filter((account) => {
@@ -3495,26 +3497,31 @@ export function RolesPage() {
 }
 export function BackupPage({ user }: { user?: AuthenticatedUser }) {
   const queryClient = useQueryClient();
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const reviewTriggerRef = useRef<HTMLButtonElement>(null);
   const backups = useQuery({
     queryKey: ["backups"],
     queryFn: () => isLiveCashierApiEnabled() ? getBackupOverview() : listMockBackupRecords().then((records) => ({ records, status: null })),
   });
   const runBackup = useMutation({
     mutationFn: runManualBackup,
+    onSuccess: () => setReviewOpen(false),
     onSettled: () => void queryClient.invalidateQueries({ queryKey: ["backups"] }),
   });
   const status = backups.data?.status ?? null;
-  // Only the Administrator (backup.manage) may run backups, and only once the server executor is configured.
-  const canRun = Boolean(user && can(user, "backup.manage") && status?.manualBackupAvailable);
+  const canManage = Boolean(user && can(user, "backup.manage"));
+  const backupError = runBackup.error instanceof Error ? runBackup.error.message : "The backup could not be completed.";
   return (
     <>
       <PageHeader
         title="Backups"
         description="Review the latest recorded backups and their results."
-        action={canRun ? <Button type="button" disabled={runBackup.isPending} onClick={() => runBackup.mutate()}>{runBackup.isPending ? "Running backup…" : "Run backup now"}</Button> : undefined}
+        action={canManage && status ? <Button ref={reviewTriggerRef} type="button" onClick={() => { if (!runBackup.isPending) runBackup.reset(); setReviewOpen(true); }}>{runBackup.isPending ? "Backup in progress" : status.manualBackupAvailable ? "Run backup now" : "Review backup setup"}</Button> : undefined}
       />
+      {canManage && status && <BackupReviewDialog open={reviewOpen} onOpenChange={setReviewOpen} status={status} freeSpaceLabel={status.destinationFreeBytes === null ? "Unknown" : formatBackupSize(status.destinationFreeBytes)} isRunning={runBackup.isPending} errorMessage={runBackup.isError ? backupError : null} onCloseAutoFocus={() => reviewTriggerRef.current?.focus()} onConfirm={() => runBackup.mutate()} />}
       {runBackup.isSuccess && <p role="status" className="mb-4 text-sm text-text-primary">Backup completed. It is listed below with its checksum.</p>}
-      {runBackup.isError && <p role="alert" className="mb-4 text-sm text-status-error">The backup did not complete. {runBackup.error instanceof CashierApiError && runBackup.error.status === 409 ? "Another backup is already running." : "Check the latest entry below for the reason."}</p>}
+      {runBackup.isPending && !reviewOpen && <p role="status" className="mb-4 text-sm text-text-primary">Backup request in progress…</p>}
+      {runBackup.isError && !reviewOpen && <p role="alert" className="mb-4 text-sm text-status-error">The backup did not complete. {backupError}</p>}
       {backups.isPending && <LoadingState message="Loading backup history…" layout="table" columns={4} />}
       {backups.isError && <ErrorState message={backups.error.message} onRetry={() => void backups.refetch()} />}
       {backups.data && (

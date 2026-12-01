@@ -149,7 +149,7 @@ For each screen below:
 - **Documented access:** CSH / ACC
 - **Build scope:** Search/filter billing accounts by documented criteria.
 - **Build status:** [x] Built
-- **Resume Note:** Production `/accounts` uses `LiveBillingAccounts` and role-protected `/api/billing-accounts` search/filter/pagination; the current simplified role map grants `account.view` to CSH/ACC only and denies ADM/AUD/REG. Coverage is in `frontend/src/test/liveBillingAccounts.test.tsx` and `backend/tests/Feature/BillingAccountReadTest.php`; the backend suite was run with the installed PHP `mbstring`, SQLite, and OpenSSL extensions explicitly enabled. Formal Phase 2 audit remains pending.
+- **Resume Note:** Production `/accounts` uses `LiveBillingAccounts` and role-protected `/api/billing-accounts` search/filter/pagination; the current simplified role map grants `account.view` to CSH/ACC only and denies ADM/AUD/REG. The header links Cashiers with `account.create` to `/accounts/new`; Accounting has no create action. Coverage is in `frontend/src/test/liveBillingAccounts.test.tsx` and `backend/tests/Feature/BillingAccountReadTest.php`; the backend suite was run with the installed PHP `mbstring`, SQLite, and OpenSSL extensions explicitly enabled. Formal Phase 2 audit remains pending.
 
 ### B12. Create Billing Account — M3
 
@@ -159,6 +159,7 @@ For each screen below:
 - **Build status:** [x] Built
 - **Resume Note:** Development retains the sample `AccountWizardPage`. Production creation is disabled until server-backed plan/schedule creation and its confirmed configuration are available; the route cannot claim a mock account save. Formal Phase 2 audit remains pending.
 - **Live update (Friday, November 20, 2026 — 22:41:32 +08:00):** F4 connected `/accounts/new` in production (`LiveAccountWizardPage.tsx`). It reads the current school year and active plans from the new `GET /api/billing-accounts/creation-options` (owner-approved; contract row 73), searches students with `/api/payment-students`, previews with `POST /api/billing-accounts/preview` (required fees locked, optional fees removable), and creates with `POST /api/billing-accounts` after a confirmation checkbox, then opens `/accounts/:id`. Server 422s (duplicate account, missing fee schedule) are shown. Renewal mode (`?mode=renew`) and `?student=` prefill stay mock-only. Tests: `liveAccountWizard.test.tsx`. Browser check not performed. Owner acceptance pending.
+- **Configuration note:** The live wizard omits active plans without installment definitions and explains when none are usable. The fictional demo seeder now creates three complete plans; it is not a migration or a source of school payment policy. Existing databases need Accounting to configure approved plan terms through `/settings/plans` before Cashier account creation can proceed.
 
 ### B13. Account Detail — M3
 
@@ -321,6 +322,7 @@ For each screen below:
 - **Resume Note:** Production `/settings/plans` reads persisted plans and installment structures through `/api/settings/finance/plans` for ACC only. The view clearly reports that plan edits are unavailable until an approved versioned, audited mutation workflow is implemented; formal Phase 2 audit remains pending.
 - **Live update (Friday, November 20, 2026 — 15:57:11 +08:00):** F3 connected production to API contract rows 65–68 (`LivePaymentPlans.tsx`). Accounting creates plans (peso and percent inputs converted to centavos and basis points; shares must total 100%), revises the active latest version as N+1 (existing accounts keep their version), deactivates with a confirmation dialog, and every finance viewer can preview a schedule. Version lineage is shown. Nothing can be deleted. Tests: `liveFinancePlans.test.tsx`. Browser check not performed. Owner acceptance pending.
 - **Owner acceptance (Friday, November 20, 2026 — 22:41:32 +08:00):** The owner accepted F3.
+- **Navigation update:** The live Finance settings header now shows route-backed Fees and Plans tabs, so Accounting can reach `/settings/plans` from `/settings/fees` and return without typing a URL. The shared tab control marks the current view and supports keyboard navigation.
 
 ### B33. Clearance Rules — M9
 
@@ -400,7 +402,7 @@ Updated: Monday, October 26, 2026 — 10:26:27 +08:00. The MockDB archive confir
 - **Documented access:** ADM
 - **Build scope:** Backup status/history, run backup, restore-test date and restore instructions.
 - **Build status:** [x] Built
-- **Resume Note:** The development mock retains backup-status and restore-instruction examples. Production now shows an unavailable state because backup ownership, retention, storage, and restore-drill evidence are not configured; formal Phase 2 audit remains pending.
+- **Resume Note:** The development mock retains backup-status and restore-instruction examples. Live Administrator backup requests now open a review dialog showing the configured server destination path, availability reason, free space, configured daily time, and automatic-deletion state before a separate confirmation. When the executor is unavailable, Administrator can review the setup but cannot send a backup request. Super Admin remains view-only and receives no destination path. A40 remains unchecked pending authenticated browser and actual authorized backup acceptance.
 
 ### B41. Student Masterlist Import — M2
 
@@ -994,7 +996,7 @@ A screen is never marked audited merely because it was previously built.
 - [ ] A39 — **Audit Log** (`/admin/audit-log`)
   - **Resume Note:** Administrator receives security events; Super Admin receives security events plus read-only finance/change audit; Auditor receives read-only finance/change audit; Accounting has no separate audit workspace. API, route-capability, and role navigation checks cover the split. Browser, actor-retention, screen-reader, contrast, and all-role evidence remain open.
 - [ ] A40 — **Backup & Recovery** (`/admin/backup`)
-  - **Resume Note:** Production unavailable under U07; no backup/history API or approved deployment/recovery plan.
+  - **Resume Note:** `GET /api/backups` and Administrator-only `POST /api/backups` are implemented; the backup metadata migration is applied and an isolated native restore passed. The live executor still reports no usable destination. The new review dialog and role-specific path disclosure have automated coverage, but authenticated browser verification and a separately authorized application-generated backup remain outstanding.
 - [ ] A41 — **Student Masterlist Import** (`/students/import`)
   - **Resume Note:** Phase 1 UI uses the Registrar `student.edit` guard and MockDB-only availability. Browser role/accessibility checks and later-phase import behavior remain pending.
 

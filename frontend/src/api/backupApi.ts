@@ -15,6 +15,8 @@ export interface BackupRecord {
 export interface BackupStatus {
   manualBackupAvailable: boolean;
   unavailableReason: string | null;
+  /** Present only for users with backup.manage; null when no destination is configured. */
+  destinationPath?: string | null;
   dailyAt: string;
   timezone: string;
   rotationEnabled: boolean;

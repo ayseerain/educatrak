@@ -7,29 +7,35 @@ use App\Models\BackupRecord;
 use App\Models\User;
 use App\Services\AuditLogger;
 use App\Services\DatabaseBackupService;
+use App\Support\CapabilityMap;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class BackupController extends Controller
 {
-    public function index(DatabaseBackupService $backups): JsonResponse
+    public function index(Request $request, DatabaseBackupService $backups): JsonResponse
     {
         $unavailableReason = $backups->unavailableReason();
+        $meta = [
+            'manualBackupAvailable' => $unavailableReason === null,
+            'unavailableReason' => $unavailableReason,
+            'dailyAt' => (string) config('educatrak.backup.daily_at'),
+            'timezone' => 'Asia/Manila',
+            'rotationEnabled' => (bool) config('educatrak.backup.rotation_enabled'),
+            'destinationFreeBytes' => $backups->destinationFreeBytes(),
+            'restoreTestRecorded' => false,
+        ];
+        $user = $request->user();
+        if ($user instanceof User && CapabilityMap::allows($user->role, 'backup.manage')) {
+            $meta['destinationPath'] = $backups->configuredDestinationPath();
+        }
 
         return response()->json([
             'data' => BackupRecord::query()
                 ->orderByDesc('completed_at')
                 ->get(['id', 'trigger', 'result', 'size_bytes', 'checksum_sha256', 'error', 'started_at', 'completed_at'])
                 ->map(fn (BackupRecord $backup): array => $this->backupData($backup)),
-            'meta' => [
-                'manualBackupAvailable' => $unavailableReason === null,
-                'unavailableReason' => $unavailableReason,
-                'dailyAt' => (string) config('educatrak.backup.daily_at'),
-                'timezone' => 'Asia/Manila',
-                'rotationEnabled' => (bool) config('educatrak.backup.rotation_enabled'),
-                'destinationFreeBytes' => $backups->destinationFreeBytes(),
-                'restoreTestRecorded' => false,
-            ],
+            'meta' => $meta,
         ]);
     }
 

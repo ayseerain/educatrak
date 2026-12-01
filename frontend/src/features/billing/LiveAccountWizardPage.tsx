@@ -76,10 +76,11 @@ export function LiveAccountWizardPage() {
   const [confirmed, setConfirmed] = useState(false);
   const options = useQuery({ queryKey: ["account-creation-options"], queryFn: getAccountCreationOptions });
   const year = options.data?.currentSchoolYear ?? null;
-  const plans = options.data?.paymentPlans ?? [];
+  const allPlans = options.data?.paymentPlans ?? [];
+  const plans = allPlans.filter((plan) => plan.installments.length > 0);
 
   useEffect(() => {
-    if (!planId && plans[0]) setPlanId(plans[0].id);
+    if (!plans.some((plan) => plan.id === planId)) setPlanId(plans[0]?.id ?? "");
   }, [planId, plans]);
 
   const ready = student !== null && year !== null && planId !== "";
@@ -135,10 +136,11 @@ export function LiveAccountWizardPage() {
       <section>
         <SectionHeading step={2} title="Payment plan" />
         {plans.length === 0
-          ? <p role="alert" className="mt-3 rounded-md border border-status-warning bg-status-warning/5 p-4 text-sm text-text-primary">No active payment plans are configured. Accounting must add or reactivate a plan first.</p>
+          ? <p role="alert" className="mt-3 rounded-md border border-status-warning bg-status-warning/5 p-4 text-sm text-text-primary">{allPlans.length > 0 ? "The active payment plans have no installments. Accounting must configure a complete plan before creating an account." : "No active payment plans are configured. Accounting must add or reactivate a plan first."}</p>
           : <div className="mt-3">
               <span className="block text-sm font-medium">Active plan</span>
               <span className="mt-1 block"><DropdownSelect aria-label="Payment plan" value={planId} align="start" className="w-full" options={plans.map((plan) => ({ value: plan.id, label: planLabel(plan) }))} onChange={setPlanId} /></span>
+              {plans.length < allPlans.length && <p className="mt-2 text-sm text-text-secondary">Plans without installments are unavailable. Accounting can revise them in Payment plans.</p>}
             </div>}
       </section>
 

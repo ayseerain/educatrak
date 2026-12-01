@@ -8,6 +8,7 @@ import { LiveBillingAccountDetail, LiveBillingAccounts } from "@/features/billin
 import type { AuthenticatedUser } from "@/lib/types";
 
 const cashier: AuthenticatedUser = { id: "cashier-1", name: "Casey Cashier (sample)", role: "cashier" };
+const accounting: AuthenticatedUser = { id: "accounting-1", name: "Alex Accounting (sample)", role: "accounting" };
 
 describe("live billing account pages", () => {
   beforeEach(() => {
@@ -27,11 +28,24 @@ describe("live billing account pages", () => {
       json: async () => ({ data: [summary], meta: { currentPage: 1, lastPage: 1, total: 1, perPage: 10, currentSchoolYearId: "year-1", schoolYears: [{ id: "year-1", label: "SY 2026-2027" }, { id: "year-0", label: "SY 2025-2026" }] } }),
     });
     vi.stubGlobal("fetch", fetchMock);
-    renderPage(<LiveBillingAccounts />);
+    renderPage(<LiveBillingAccounts user={cashier} />);
+
+    expect(screen.getByRole("link", { name: "Create account" })).toHaveAttribute("href", "/accounts/new");
 
     expect(await screen.findByText("Morgan Sample Student")).toBeInTheDocument();
     expect(screen.getByText("₱350.00")).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith("/api/billing-accounts?school_year_scope=current&page=1&per_page=10", expect.objectContaining({ credentials: "include" }));
+  });
+
+  it("hides account creation from Accounting", () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ data: [], meta: { currentPage: 1, lastPage: 1, total: 0, perPage: 10, currentSchoolYearId: "year-1", schoolYears: [] } }),
+    }));
+    renderPage(<LiveBillingAccounts user={accounting} />);
+
+    expect(screen.queryByRole("link", { name: "Create account" })).not.toBeInTheDocument();
   });
 
   it("renders account rows without invalid table whitespace", async () => {
@@ -44,7 +58,7 @@ describe("live billing account pages", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     try {
-      renderPage(<LiveBillingAccounts />);
+      renderPage(<LiveBillingAccounts user={cashier} />);
 
       expect(await screen.findByText("Morgan Sample Student")).toBeInTheDocument();
       expect(consoleError.mock.calls.flat().join(" ")).not.toContain("validateDOMNesting");
@@ -61,7 +75,7 @@ describe("live billing account pages", () => {
     });
     const user = userEvent.setup();
     vi.stubGlobal("fetch", fetchMock);
-    renderPage(<LiveBillingAccounts />);
+    renderPage(<LiveBillingAccounts user={cashier} />);
 
     expect(await screen.findByText("Morgan Sample Student")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Next page" }));
@@ -134,7 +148,7 @@ describe("live billing account pages", () => {
 
 function renderPage(element: ReactNode, initialEntry = "/accounts") {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={queryClient}><MemoryRouter initialEntries={[initialEntry]}><Routes><Route path="/accounts" element={<LiveBillingAccounts />} /><Route path="/accounts/:id" element={element} /></Routes></MemoryRouter></QueryClientProvider>);
+  return render(<QueryClientProvider client={queryClient}><MemoryRouter initialEntries={[initialEntry]}><Routes><Route path="/accounts" element={element} /><Route path="/accounts/:id" element={element} /></Routes></MemoryRouter></QueryClientProvider>);
 }
 
 const summary = {
