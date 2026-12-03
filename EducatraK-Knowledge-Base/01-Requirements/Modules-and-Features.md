@@ -1,6 +1,6 @@
 # Modules and Features
 
-> **SRS v3.0 policy reconciliation — November 22, 2026.** The dated project-owner confirmation in `06-Decisions/2026-11-22-srs-v3-policy-confirmations.md` supersedes conflicting active module text: Registrar manages guardians; Cashier prepares ledger batches and Accounting confirms; Cashier commits valid audited adjustments without an Accounting threshold; Super Admin alone assigns Accounting Officer; backups are daily/system plus Administrator manual; the approved receipt title is `Acknowledgment Receipt`. The November 23 owner answers in the same file define ledger import (opening-balance conversion), guardian sharing/primary rules, installment redistribution, backup operation, proposed retention and performance targets, and UAT participants. Anything still unspecified remains open and must not be inferred.
+> **SRS v3.0 policy reconciliation — November 22, 2026.** The dated project-owner confirmation in `06-Decisions/2026-11-22-srs-v3-policy-confirmations.md` supersedes conflicting active module text for the listed student, finance, and role rules. **Backup-specific requirements in that record are superseded by the owner-approved Live API replacement recorded in the final decision entry of that file and specified in `04-Development/Backup-and-Recovery.md`.** MockDB backup support remains deferred.
 
 > **Student masterlist import — November 7, 2026.** Approved for the frontend MockDB workflow: Registrar-only `/students/import`, complete masterlist via CSV or XLSX, LRN matching, row-level blockers with warnings, valid rows may proceed, and no backend changes. See `06-Decisions/2026-11-07-student-masterlist-import.md` for approved field and status rules.
 
@@ -340,14 +340,13 @@ Every report supports **print** and **export to Excel** unless stated otherwise.
 
 | Operation | What it does | Roles |
 |---|---|---|
-| View backup status | Last backup time and result; list of recent backups | SAD (dashboard summary), ADM |
-| Run backup now | Starts a manual backup | ADM |
-| View last restore-test date | Reminder to test recovery | ADM |
-| View restore instructions | Plain step-by-step text | ADM |
-| Perform restore | Done outside the app by the admin using the instructions | - |
-| Nightly automatic backup | Scheduled on the server | system |
+| View status and history | Latest result, time, size, verification, schedule, heartbeat, locations and destination results | SAD (read-only), ADM |
+| Run and manually verify | Shared local database backup; verification records checklist review and user, not a restore | ADM |
+| Manage locations and settings | Browse host-local folders, add/enable/disable locations; configure daily time and sign-out trigger | ADM |
+| Automatic backup | Every-minute catch-up scheduler; sign-out action for all six roles | system |
+| Restore and restore testing | Outside the application under deployment procedure | deployment operator |
 
-**Routes:** `/admin/audit-log` (Administrator `security.events.view`; Super Admin and Auditor `audit.view`), `/admin/security-events` (Super Admin `security.events.view`), `/admin/backup` (`backup.manage`, Administrator only).
+**Routes:** `/admin/backup` (`backup.view`, Super Admin read-only and Administrator manage), `/settings/backup` (`backup.manage`, Administrator only). Local ZIP archives contain `educatrak.sql` and `manifest.json`; recognized EducatraK archives follow GFS retention. MockDB backup support is deferred. See `04-Development/Backup-and-Recovery.md`.
 
 ---
 ---

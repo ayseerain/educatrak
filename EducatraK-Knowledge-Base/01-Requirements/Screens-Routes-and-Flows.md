@@ -55,7 +55,8 @@ Route guard = the capability required (Section 6.4). "Shell" = sidebar + header 
 | `/admin/users` | M1 Users | `user.manage` |
 | `/admin/roles` | M1 Role matrix | `user.manage` |
 | `/admin/audit-log` | M8 Audit log | `audit.view` |
-| `/admin/backup` | M8 Backup and recovery | `backup.manage` |
+| `/admin/backup` | M8 Live backup status/history (Super Admin read-only; Administrator manages) | `backup.view` |
+| `/settings/backup` | Daily backup time and sign-out setting | `backup.manage` (Administrator) |
 
 ### 23.3 Key user flows
 

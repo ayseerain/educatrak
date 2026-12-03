@@ -19,3 +19,7 @@ Focused documents intentionally reproduce relevant sections of the canonical spe
 ## Reference-code rule
 
 `09-References/Frontend-Prototype/` preserves the earlier authored frontend prototype as implementation evidence. Its code, README, and decisions must not be treated as current requirements when they differ from the canonical specification.
+
+## Current backup implementation
+
+The Live API backup replacement and operator workflow are documented in [`04-Development/Backup-and-Recovery.md`](04-Development/Backup-and-Recovery.md). The frontend uses the Laravel API in Live mode. MockDB backup behavior remains deferred and unchanged. A successful automated test does not establish a real MySQL 8.4 dump, production scheduler installation, or restore readiness; see the linked runbook for current validation limits.

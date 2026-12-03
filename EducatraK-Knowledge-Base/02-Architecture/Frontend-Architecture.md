@@ -67,7 +67,9 @@ GET /notifications | POST /notifications/:id/retry
 POST /import/preview | POST /import/commit
 GET/PUT /settings/fees | /settings/plans | /settings/school | /settings/receipt | /settings/email
 POST /settings/email/test
-GET /audit-log | GET /backups | POST /backups/run
+GET /audit-log | GET /backups | POST /backups | POST /backups/:id/verify
+GET /backups/locations | GET /backups/folders | POST/PATCH /backups/locations
+GET/PUT /settings/backup
 GET /dashboard (role-specific summary)
 ```
 

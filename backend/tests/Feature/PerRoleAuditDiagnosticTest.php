@@ -47,13 +47,13 @@ class PerRoleAuditDiagnosticTest extends TestCase
 
         $this->actingAs($administrator)->getJson('/api/backups')
             ->assertOk()
-            ->assertJsonPath('data.0.id', (string) $record->id)
-            ->assertJsonPath('data.0.trigger', 'manual')
-            ->assertJsonPath('data.0.result', 'succeeded')
-            ->assertJsonPath('data.0.sizeBytes', 4_096)
-            ->assertJsonPath('data.0.checksumSha256', str_repeat('a', 64))
-            ->assertJsonPath('data.0.startedAt', '2026-10-24 01:00:00')
-            ->assertJsonPath('data.0.completedAt', '2026-10-24 01:01:00');
+            ->assertJsonPath('data.latest.id', (string) $record->id)
+            ->assertJsonPath('data.latest.trigger', 'manual')
+            ->assertJsonPath('data.latest.result', 'succeeded')
+            ->assertJsonPath('data.latest.sizeBytes', 4_096)
+            ->assertJsonPath('data.latest.checksumSha256', str_repeat('a', 64))
+            ->assertJsonPath('data.latest.startedAt', '2026-10-24T01:00:00+08:00')
+            ->assertJsonPath('data.latest.completedAt', '2026-10-24T01:01:00+08:00');
     }
 
     public function test_billing_account_detail_keeps_payment_and_adjustment_rows_scoped_to_that_account(): void

@@ -1,10 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { LedgerImportDetailPage, LedgerImportListPage } from "@/features/ledgerImport/LedgerImportPages";
-import { BackupPage } from "@/features/operations/OperationalPages";
 import { can } from "@/lib/permissions";
 import type { AuthenticatedUser } from "@/lib/types";
 
@@ -142,69 +140,5 @@ describe("opening-balance ledger import", () => {
     expect(await screen.findByText("Batch detail opened")).toBeInTheDocument();
     expect(uploads[0]?.get("mapping[student_lrn]")).toBe("student_lrn");
     expect((uploads[0]?.get("file") as File).name).toBe("ledger.csv");
-  });
-});
-
-describe("live backup page", () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-    vi.unstubAllEnvs();
-  });
-
-  function stubBackups(available: boolean) {
-    vi.stubEnv("VITE_USE_LIVE_API", "true");
-    let recorded = false;
-    const fetchMock = vi.fn(async (_input: unknown, init?: RequestInit) => {
-      if (init?.method === "POST") {
-        recorded = true;
-        return { ok: true, status: 201, json: async () => ({ data: { id: "backup-1", trigger: "manual", result: "succeeded", sizeBytes: 2048, checksumSha256: "a".repeat(64), error: null, startedAt: null, completedAt: "2026-12-01 11:00:00" } }) };
-      }
-      return { ok: true, status: 200, json: async () => ({ data: recorded ? [{ id: "backup-1", trigger: "manual", result: "succeeded", sizeBytes: 2048, checksumSha256: "a".repeat(64), error: null, startedAt: null, completedAt: "2026-12-01 11:00:00" }] : [], meta: { manualBackupAvailable: available, unavailableReason: available ? null : "The backup destination is not configured, does not exist, or is not writable.", destinationPath: available ? "D:\\Protected\\Backups" : null, dailyAt: "21:00", timezone: "Asia/Manila", rotationEnabled: false, destinationFreeBytes: null, restoreTestRecorded: false } }) };
-    });
-    vi.stubGlobal("fetch", fetchMock);
-    return fetchMock;
-  }
-
-  it("reviews backup settings before an Administrator can run a configured backup", async () => {
-    const fetchMock = stubBackups(true);
-    const { unmount } = renderAt("/admin/backup", <BackupPage user={administrator} />, "/admin/backup");
-    const trigger = await screen.findByRole("button", { name: "Run backup now" });
-    expect(screen.getByText("Off. Old backups are kept; watch the free space.")).toBeInTheDocument();
-    fireEvent.click(trigger);
-    const dialog = screen.getByRole("dialog", { name: "Review manual backup" });
-    expect(within(dialog).getByText("D:\\Protected\\Backups")).toBeInTheDocument();
-    expect(within(dialog).getByText("21:00 (Asia/Manila)")).toBeInTheDocument();
-    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
-    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    fireEvent.click(trigger);
-    await userEvent.setup().keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    expect(trigger).toHaveFocus();
-    fireEvent.click(trigger);
-    fireEvent.click(within(screen.getByRole("dialog", { name: "Review manual backup" })).getByRole("button", { name: "Start manual backup" }));
-    await waitFor(() => expect(fetchMock.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1));
-    expect(fetchMock.mock.calls.find(([, init]) => init?.method === "POST")?.[1]?.body).toBeUndefined();
-    expect(await screen.findByText(/Backup completed\. It is listed below/)).toBeInTheDocument();
-    unmount();
-
-    renderAt("/admin/backup", <BackupPage user={superAdmin} />, "/admin/backup");
-    expect(await screen.findByText("21:00 (Asia/Manila)")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Run backup now" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Review backup setup" })).not.toBeInTheDocument();
-  });
-
-  it("shows an unavailable Administrator the required setup without sending a backup request", async () => {
-    const fetchMock = stubBackups(false);
-    renderAt("/admin/backup", <BackupPage user={administrator} />, "/admin/backup");
-    await waitFor(() => expect(screen.getByText(/Unavailable: The backup destination is not configured/)).toBeInTheDocument());
-    expect(screen.queryByRole("button", { name: "Run backup now" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Review backup setup" }));
-    const dialog = screen.getByRole("dialog", { name: "Review manual backup" });
-    expect(within(dialog).getByText("Not configured")).toBeInTheDocument();
-    expect(within(dialog).getByText(/The backup destination is not configured/)).toBeInTheDocument();
-    expect(within(dialog).queryByRole("button", { name: "Start manual backup" })).not.toBeInTheDocument();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
-    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
   });
 });

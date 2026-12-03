@@ -18,7 +18,6 @@ Schedule::command('educatrak:anonymize-expired-user-archives')
     ->timezone('Asia/Manila')
     ->withoutOverlapping();
 
-Schedule::command('educatrak:backup-database')
-    ->dailyAt((string) config('educatrak.backup.daily_at'))
-    ->timezone('Asia/Manila')
-    ->withoutOverlapping();
+Schedule::command('educatrak:check-backup')
+    ->everyMinute()
+    ->timezone('Asia/Manila');

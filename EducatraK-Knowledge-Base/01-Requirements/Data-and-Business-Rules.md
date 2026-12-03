@@ -66,7 +66,8 @@ interface CloseOut { id: string; date: string; cashierId: string;
 interface AuditEntry { id: string; at: string; userId: string; action: string;
   entityType: string; entityId: string; before?: unknown; after?: unknown; }
 
-interface BackupRecord { id: string; at: string; result: 'ok' | 'failed'; sizeBytes?: number; error?: string; }
+interface BackupRecord { id: string; trigger: 'manual' | 'scheduled' | 'signout' | null; requestedBy: string | null; result: 'running' | 'succeeded' | 'failed'; startedAt: string | null; completedAt: string | null; sizeBytes: number | null; checksumSha256: string | null; verifiedAt: string | null; verifiedBy: string | null; error: string | null; destinations: BackupLocationResult[]; }
+interface BackupLocationResult { id: string; label: string; result: 'succeeded' | 'failed'; fileName: string | null; path: string | null; sizeBytes: number | null; checksumSha256: string | null; error: string | null; }
 
 interface ImportPreview { rows: ImportRow[]; summary: { total: number; ok: number; warnings: number; errors: number }; }
 interface ImportRow { rowNo: number; data: Record<string, string>; issues: { level: 'warning' | 'error'; message: string }[]; }

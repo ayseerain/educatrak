@@ -2,13 +2,12 @@
 // Route and role behavior is covered at the component boundary until API types land.
 import {
   useEffect,
-  useRef,
   useState,
   type FormEvent,
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
   Navigate,
@@ -88,8 +87,7 @@ import { roleLabel, useSession } from "@/auth/session";
 import { cn } from "@/lib/cn";
 import { getStatusPresentation } from "@/lib/status";
 import { isLiveCashierApiEnabled, recordCashPaymentForStudent, type NotificationChannel, type PaymentRecord, type SavedCashPayment } from "@/api/cashierApi";
-import { getBackupOverview, runManualBackup } from "@/api/backupApi";
-import { BackupReviewDialog } from "@/features/operations/BackupReviewDialog";
+import { LiveBackupPage } from "@/features/backup/LiveBackupPage";
 import { LedgerImportDetailPage, LedgerImportListPage } from "@/features/ledgerImport/LedgerImportPages";
 import { listBackupRecords as listMockBackupRecords } from "@/api/mockAdapter";
 import { LiveUsersPage } from "@/features/operations/LiveUsersPage";
@@ -3495,68 +3493,25 @@ export function RolesPage() {
     </>
   );
 }
-export function BackupPage({ user }: { user?: AuthenticatedUser }) {
-  const queryClient = useQueryClient();
-  const [reviewOpen, setReviewOpen] = useState(false);
-  const reviewTriggerRef = useRef<HTMLButtonElement>(null);
-  const backups = useQuery({
-    queryKey: ["backups"],
-    queryFn: () => isLiveCashierApiEnabled() ? getBackupOverview() : listMockBackupRecords().then((records) => ({ records, status: null })),
-  });
-  const runBackup = useMutation({
-    mutationFn: runManualBackup,
-    onSuccess: () => setReviewOpen(false),
-    onSettled: () => void queryClient.invalidateQueries({ queryKey: ["backups"] }),
-  });
-  const status = backups.data?.status ?? null;
-  const canManage = Boolean(user && can(user, "backup.manage"));
-  const backupError = runBackup.error instanceof Error ? runBackup.error.message : "The backup could not be completed.";
+function MockBackupPage() {
+  const backups = useQuery({ queryKey: ["backups"], queryFn: listMockBackupRecords });
   return (
     <>
-      <PageHeader
-        title="Backups"
-        description="Review the latest recorded backups and their results."
-        action={canManage && status ? <Button ref={reviewTriggerRef} type="button" onClick={() => { if (!runBackup.isPending) runBackup.reset(); setReviewOpen(true); }}>{runBackup.isPending ? "Backup in progress" : status.manualBackupAvailable ? "Run backup now" : "Review backup setup"}</Button> : undefined}
-      />
-      {canManage && status && <BackupReviewDialog open={reviewOpen} onOpenChange={setReviewOpen} status={status} freeSpaceLabel={status.destinationFreeBytes === null ? "Unknown" : formatBackupSize(status.destinationFreeBytes)} isRunning={runBackup.isPending} errorMessage={runBackup.isError ? backupError : null} onCloseAutoFocus={() => reviewTriggerRef.current?.focus()} onConfirm={() => runBackup.mutate()} />}
-      {runBackup.isSuccess && <p role="status" className="mb-4 text-sm text-text-primary">Backup completed. It is listed below with its checksum.</p>}
-      {runBackup.isPending && !reviewOpen && <p role="status" className="mb-4 text-sm text-text-primary">Backup request in progress…</p>}
-      {runBackup.isError && !reviewOpen && <p role="alert" className="mb-4 text-sm text-status-error">The backup did not complete. {backupError}</p>}
+      <PageHeader title="Backups" description="Review the latest recorded backups and their results." />
       {backups.isPending && <LoadingState message="Loading backup history…" layout="table" columns={4} />}
       {backups.isError && <ErrorState message={backups.error.message} onRetry={() => void backups.refetch()} />}
-      {backups.data && (
-        <div className="space-y-5">
-          {status && (
-            <Card>
-              <h2 className="text-base font-semibold text-text-primary">Backup operation</h2>
-              <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
-                <div><dt className="font-medium text-text-secondary">Daily schedule</dt><dd className="mt-1 text-text-primary">{status.dailyAt} ({status.timezone})</dd></div>
-                <div><dt className="font-medium text-text-secondary">Manual backup</dt><dd className="mt-1 text-text-primary">{status.manualBackupAvailable ? "Configured" : `Unavailable: ${status.unavailableReason ?? "not configured."}`}</dd></div>
-                <div><dt className="font-medium text-text-secondary">Free space at destination</dt><dd className="mt-1 text-text-primary">{status.destinationFreeBytes === null ? "Unknown" : formatBackupSize(status.destinationFreeBytes)}</dd></div>
-                <div><dt className="font-medium text-text-secondary">Automatic deletion of old backups</dt><dd className="mt-1 text-text-primary">{status.rotationEnabled ? "On" : "Off. Old backups are kept; watch the free space."}</dd></div>
-              </dl>
-            </Card>
-          )}
-          <Card>
-            <h2 className="text-base font-semibold text-text-primary">Recovery readiness</h2>
-            <p className="mt-2 text-sm text-text-secondary">
-              No restore-test date or recovery procedure has been recorded. Restore operations are performed outside this application.
-            </p>
-          </Card>
-          <ListCard
-            title="Recent backups"
-            empty={<p className="text-sm text-text-secondary">No backup has been recorded.</p>}
-            headers={["Completed", "Trigger", "Result", "Size", "Details"]}
-            rows={backups.data.records.map((backup) => [
-              formatDateTime(backup.completedAt),
-              backup.trigger === "manual" ? "Manual" : backup.trigger === "scheduled" ? "Scheduled" : "Not recorded",
-              <span key={`${backup.id}-result`} className="capitalize">{backup.result}</span>,
-              backup.sizeBytes === null ? "Not recorded" : formatBackupSize(backup.sizeBytes),
-              backup.error ?? (backup.checksumSha256 ? `SHA-256 ${backup.checksumSha256.slice(0, 12)}…` : "—"),
-            ])}
-          />
-        </div>
-      )}
+      {backups.data && <ListCard
+        title="Recent backups"
+        empty={<p className="text-sm text-text-secondary">No backup has been recorded.</p>}
+        headers={["Completed", "Trigger", "Result", "Size", "Details"]}
+        rows={backups.data.map((backup) => [
+          backup.completedAt ? formatDateTime(backup.completedAt) : "In progress",
+          backup.trigger === "manual" ? "Manual" : backup.trigger === "scheduled" ? "Scheduled" : "Not recorded",
+          <span key={`${backup.id}-result`} className="capitalize">{backup.result}</span>,
+          backup.sizeBytes === null ? "Not recorded" : formatBackupSize(backup.sizeBytes),
+          backup.error ?? (backup.checksumSha256 ? `SHA-256 ${backup.checksumSha256.slice(0, 12)}…` : "—"),
+        ])}
+      />}
     </>
   );
 }
@@ -3566,6 +3521,11 @@ function formatBackupSize(bytes: number): string {
   if (bytes < 1024 ** 2) return `${(bytes / 1024).toFixed(1)} KB`;
   if (bytes < 1024 ** 3) return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
   return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
+}
+
+export function BackupPage({ user }: { user?: AuthenticatedUser }) {
+  if (isLiveCashierApiEnabled()) return <LiveBackupPage canManage={Boolean(user && can(user, "backup.manage"))} />;
+  return <MockBackupPage />;
 }
 
 function Metric({ label, value }: { label: string; value: ReactNode }) {

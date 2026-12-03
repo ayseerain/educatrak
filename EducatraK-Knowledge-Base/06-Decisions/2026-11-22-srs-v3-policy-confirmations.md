@@ -250,3 +250,14 @@ Implement only after the cutover date, this exception, the reconciliation and co
 - The destination remains server-configured. Administrators do not choose or change it for each run.
 - The full configured destination folder path is visible to Administrators with `backup.manage` only. Super Admin remains read-only and does not receive that path from `GET /api/backups`.
 - When the executor is unavailable, Administrator may inspect the requirements and reason but cannot submit a backup request. This decision does not approve a destination, enable rotation, or authorize an application-generated backup.
+
+## Live backup replacement contract — Thursday, December 03, 2026 — 15:06:11 Asia/Manila
+
+**Authority:** User-approved implementation request in the EducatraK backup replacement task. This current instruction supersedes conflicting backup implementation details in earlier decision entries; those entries remain historical context.
+
+- Implement the Live API backup module based on the inspected CLINIQ workflow, adapted to EducatraK's stack, roles, capabilities, audit trail and design system.
+- Keep MockDB backup code, behavior, schemas and fixtures untouched; MockDB parity is deferred.
+- Persist destination locations, run and verification history, and editable backup settings in the Laravel database. Store archives on configured local filesystem locations.
+- Use the current 16:00 Asia/Manila daily default, sign-out backup enabled by default, and the current grouped daily/weekly/monthly retention policy. The earlier 21:00 default and rotation-disabled contract are retired.
+- Keep Task Scheduler installation opt-in. No deployment task is implied by source-code changes. No existing physical backup files are to be deleted.
+- Do not claim recovery readiness without a matching real MySQL 8.4 backup and isolated restore, plus host scheduler verification. Current implementation and validation boundaries: [Backup and Recovery](../04-Development/Backup-and-Recovery.md).

@@ -400,9 +400,9 @@ Updated: Monday, October 26, 2026 — 10:26:27 +08:00. The MockDB archive confir
 
 - **Route:** `/admin/backup`
 - **Documented access:** ADM
-- **Build scope:** Backup status/history, run backup, restore-test date and restore instructions.
+- **Build scope:** Live API backup status/history, manual backup, per-location outcomes, destination management/folder browsing, manual verification checklist, schedule/sign-out settings, and scheduler warnings.
 - **Build status:** [x] Built
-- **Resume Note:** The development mock retains backup-status and restore-instruction examples. Live Administrator backup requests now open a review dialog showing the configured server destination path, availability reason, free space, configured daily time, and automatic-deletion state before a separate confirmation. When the executor is unavailable, Administrator can review the setup but cannot send a backup request. Super Admin remains view-only and receives no destination path. A40 remains unchecked pending authenticated browser and actual authorized backup acceptance.
+- **Resume Note:** The Live API page and backup settings route use persisted Laravel responses; MockDB backup behavior was not changed. Administrator manages local destinations and settings and can run/verify backups; Super Admin is read-only, and paths are withheld from users without `backup.manage`. On December 3, 2026, authenticated Chrome checks against a dedicated fictional-data MySQL 8.4 instance covered destination selection, a real ZIP backup, verification, schedule persistence, Super Admin read-only controls/path privacy, and 390px overflow. A40 remains unchecked pending deployment-host Task Scheduler and configured-destination acceptance. See `04-Development/Backup-and-Recovery.md`.
 
 ### B41. Student Masterlist Import — M2
 
@@ -410,7 +410,7 @@ Updated: Monday, October 26, 2026 — 10:26:27 +08:00. The MockDB archive confir
 - **Documented access:** Registrar (`student.edit`); MockDB only.
 - **Build scope:** Phase 1 interface for CSV/XLSX selection, column-mapping and review waiting states, row-warning preview structure, and final confirmation affordance.
 - **Build status:** [x] Phase 1 UI built
-- **Resume Note:** Registrar-only route and Students-page entry remain in place. Phase 1 styling uses the CLINIQ upload-zone treatment, an Import Student List header, and a centered responsive content column. The MockDB prerequisite now replaces Student Number with unique, 12-digit text LRNs, normalizes saved browser records to synthetic mock LRNs, and preserves internal IDs and financial links. Add/Edit, profile, list/search, billing selections, and mock receipts use unmasked LRNs. Live API fields remain unchanged. CSV/XLSX extension and empty-file checks remain; import parsing, mapping, preview, and MockDB apply are deferred. Focused tests passed (90 tests across four files); production build and visual browser review remain pending.
+- **Resume Note:** The Live API workflow now reads CSV/XLSX, supports worksheet and column selection, requests a read-only server preview, and applies confirmed changes through Registrar-only endpoints. It matches by 12-digit LRN, changes grade/section only for existing students, reactivates matching Inactive students, and leaves missing enrolled students unchanged unless selected. Guardian writes and all financial changes are excluded. The MockDB route remains the original file-selection-only prototype and does not parse or apply imports. Focused tests: `frontend/src/test/studentImport.test.tsx`; backend feature coverage: `backend/tests/Feature/StudentImportTest.php`. Frontend full suite and production build pass. PHP syntax checks pass; backend feature execution awaits PHP 8.4+ because the available CLI is 8.3.37. Formal visual/browser audit remains pending.
 ---
 
 # 2. Cross-Check & Audit Phase
@@ -818,7 +818,7 @@ A screen is never marked audited merely because it was previously built.
 - **Cross-Check & Audit status:** [ ] Audited
 - **Confirmation:** _Not run — PASS/FAIL pending._
 - **Simulation(s):** _Not run._
-- **Resume Note:** M8.2/U07 countercheck: `backup.manage` is Administrator-only and the production route fails closed; there is no backup status/history or manual backup API. The development mock's displayed success/date values and Run backup button are not live. Deployment owner, secure storage, retention, schedule, recovery instructions and witnessed restore test remain unapproved under U07. A40 remains unchecked pending those decisions, API implementation and recovery drill evidence.
+- **Resume Note:** Current Live API replacement is implemented; see the Build Resume Note and `04-Development/Backup-and-Recovery.md`. The earlier M8.2/U07 countercheck describes the predecessor state. A40 remains unchecked: isolated MySQL 8.4 backup/restore and authenticated browser checks now pass on fictional data, while production scheduler verification and deployment-host acceptance remain open. MockDB backup parity remains deferred.
 
 ---
 
@@ -911,9 +911,9 @@ A screen is never marked audited merely because it was previously built.
 - [x] B39 — **Audit Log** (`/admin/audit-log`)
   - **Resume Note:** Production Administrator security events and the separate Auditor-only financial-change audit read persisted events through their role-specific APIs; Accounting is denied the latter. See B39 evidence above; focused audit authorization tests and the full Laravel suite pass when bundled PHP extensions are loaded, and formal Phase 2 audit remains pending.
 - [x] B40 — **Backup & Recovery** (`/admin/backup`)
-  - **Resume Note:** Implemented as a mock frontend route. See the detailed Build Resume Note above; formal Phase 2 audit remains pending.
+  - **Resume Note:** Live API page/settings implementation is in `frontend/src/features/backup/LiveBackupPage.tsx` and `BackupSettingsPage.tsx`; the prior mock route behavior remains unchanged. See the detailed Build Resume Note above; formal Phase 2 audit remains pending.
 - [x] B41 — **Student Masterlist Import** (`/students/import`)
-  - **Resume Note:** Phase 1 interface and MockDB LRN prerequisite are implemented. Parsing, row validation, preview, and MockDB apply remain for later approved phases; live Student Number API fields are unchanged.
+  - **Resume Note:** The Live API workflow, parser, preview/apply service, import batch, and audit path are implemented. See the detailed Build Resume Note above and `04-Development/Student-Masterlist-Import.md`. Frontend tests/build and PHP syntax checks pass; Laravel feature tests require the supported PHP 8.4+ runtime. MockDB remains a selection-only prototype.
 
 ## Cross-Check & Audit Phase Summary
 
@@ -996,9 +996,9 @@ A screen is never marked audited merely because it was previously built.
 - [ ] A39 — **Audit Log** (`/admin/audit-log`)
   - **Resume Note:** Administrator receives security events; Super Admin receives security events plus read-only finance/change audit; Auditor receives read-only finance/change audit; Accounting has no separate audit workspace. API, route-capability, and role navigation checks cover the split. Browser, actor-retention, screen-reader, contrast, and all-role evidence remain open.
 - [ ] A40 — **Backup & Recovery** (`/admin/backup`)
-  - **Resume Note:** `GET /api/backups` and Administrator-only `POST /api/backups` are implemented; the backup metadata migration is applied and an isolated native restore passed. The live executor still reports no usable destination. The new review dialog and role-specific path disclosure have automated coverage, but authenticated browser verification and a separately authorized application-generated backup remain outstanding.
+  - **Resume Note:** The replacement API, UI, migration, scheduler helper, sign-out integration and automated tests are implemented. Authenticated browser acceptance, real MySQL 8.4 fictional-data ZIP backup/verification and isolated restore passed on December 3, 2026; the Laravel suite passed 237 tests with 2 skips. Windows denied temporary Task Scheduler registration (`Access is denied`), and no production task or deployment-host run was performed. A40 remains open for deployment-host scheduling/destination acceptance.
 - [ ] A41 — **Student Masterlist Import** (`/students/import`)
-  - **Resume Note:** Phase 1 UI uses the Registrar `student.edit` guard and MockDB-only availability. Browser role/accessibility checks and later-phase import behavior remain pending.
+  - **Resume Note:** Formal browser audit remains pending. The Live workflow is covered by frontend tests and the backend has focused feature tests, but those PHP tests could not run under the available PHP 8.3.37 CLI (Composer requires 8.4.1+). Next: rerun `StudentImportTest` under supported PHP 8.4+, then inspect authenticated Registrar and denied-role behavior, keyboard/focus/modal states, multi-sheet workbook selection, and narrow-screen layout in a fictional-data browser environment.
 
 ---
 

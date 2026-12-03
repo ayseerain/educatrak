@@ -440,7 +440,7 @@ This is the implementation-level role list. `F` = full/write access, `R` = read-
 | M5 | Void Control / Receipt Integrity | No delete; void request with reason; approval queue; VOID marking; audit trail | Must |
 | M6 | Email Notifications | Notification log (sent/queued/failed with reason), retry failed, per-guardian email status | Must |
 | M7 | Reports | Daily collection, monthly financial, student statement of account, outstanding balances; print and export to Excel | Must |
-| M8 | Audit & Backup | Audit log viewer with filters, backup status page, "Run backup now," last restore-test date | Must |
+| M8 | Audit & Backup | Audit log; Live API local backup status/history, Administrator run/verification/location/schedule management, and system scheduling | Must |
 | M9 | Settings | Fees per grade level, payment plans, clearance rules, school year/terms, receipt settings, school info | Must |
 | M10 | Clearance & Exam Permit (headline) | Clearance lookup, status per student (enrollment and each exam period), printable exam permit | Should |
 | M11 | Installments & Follow-up | Schedule display, Current/Due soon/Overdue status, overdue follow-up list, cashier-approved reminder batches | Should |
@@ -747,14 +747,14 @@ Every report supports **print** and **export to Excel** unless stated otherwise.
 
 | Operation | What it does | Roles |
 |---|---|---|
-| View backup status | Last backup time and result; list of recent backups | SAD (dashboard summary), ADM |
-| Run backup now | Starts a manual backup | ADM |
-| View last restore-test date | Reminder to test recovery | ADM |
-| View restore instructions | Plain step-by-step text | ADM |
-| Perform restore | Done outside the app by the admin using the instructions | - |
-| Nightly automatic backup | Scheduled on the server | system |
+| View backup status | Latest result, time, size, manual verification, schedule, heartbeat, locations, and history | SAD (read-only), ADM |
+| Run or manually verify backup | Run the shared local backup service, or record checklist verification of the latest successful archive | ADM |
+| Configure destinations | Browse host-local drives, add labeled locations, and enable/disable; no edit/delete/default location | ADM |
+| Configure schedule | Daily time (default 16:00 Asia/Manila) and sign-out trigger | ADM |
+| Automatic backup | Catch up the latest elapsed daily window; sign-out triggers apply to all six roles | system |
+| Recovery | Restore and restore testing happen outside the application; a manual verification is not proof of restore | deployment operator |
 
-**Routes:** `/admin/audit-log` (Administrator `security.events.view`; Super Admin and Auditor `audit.view`), `/admin/security-events` (Super Admin `security.events.view`), `/admin/backup` (`backup.manage`, Administrator only).
+**Routes:** `/admin/backup` (`backup.view`, Super Admin read-only and Administrator manage); `/settings/backup` (`backup.manage`, Administrator only). Backup files stay in local `.educatrak/` folders and contain `educatrak.sql` plus a checksum manifest. Every run and per-location result is persisted and audited; GFS retention is restricted to recognized EducatraK ZIP names. MockDB backup support is deferred. See `04-Development/Backup-and-Recovery.md` for the current contract and operational details.
 
 ---
 
@@ -975,7 +975,8 @@ Route guard = the capability required (Section 6.4). "Shell" = sidebar + header 
 | `/admin/users` | M1 Users | `user.manage` |
 | `/admin/roles` | M1 Role matrix | `user.manage` |
 | `/admin/audit-log` | M8 Audit log | `audit.view` |
-| `/admin/backup` | M8 Backup and recovery | `backup.manage` |
+| `/admin/backup` | M8 Live backup status/history and Administrator actions | `backup.view` |
+| `/settings/backup` | M8 daily time and sign-out settings | `backup.manage` (Administrator) |
 
 ### 23.3 Key user flows
 
@@ -1076,7 +1077,8 @@ interface CloseOut { id: string; date: string; cashierId: string;
 interface AuditEntry { id: string; at: string; userId: string; action: string;
   entityType: string; entityId: string; before?: unknown; after?: unknown; }
 
-interface BackupRecord { id: string; at: string; result: 'ok' | 'failed'; sizeBytes?: number; error?: string; }
+interface BackupRecord { id: string; trigger: 'manual' | 'scheduled' | 'signout' | null; result: 'running' | 'succeeded' | 'failed'; startedAt: string | null; completedAt: string | null; sizeBytes: number | null; checksumSha256: string | null; verifiedAt: string | null; verifiedBy: string | null; error: string | null; destinations: BackupLocationResult[]; }
+interface BackupLocationResult { id: string; label: string; result: 'succeeded' | 'failed'; fileName: string | null; path: string | null; sizeBytes: number | null; checksumSha256: string | null; error: string | null; }
 
 interface ImportPreview { rows: ImportRow[]; summary: { total: number; ok: number; warnings: number; errors: number }; }
 interface ImportRow { rowNo: number; data: Record<string, string>; issues: { level: 'warning' | 'error'; message: string }[]; }
@@ -1185,7 +1187,9 @@ GET /notifications | POST /notifications/:id/retry
 POST /import/preview | POST /import/commit
 GET/PUT /settings/fees | /settings/plans | /settings/clearance-rules | /settings/school | /settings/receipt | /settings/email
 POST /settings/email/test
-GET /audit-log | GET /backups | POST /backups/run
+GET /audit-log | GET /backups | POST /backups | POST /backups/{id}/verify
+GET /backups/locations | GET /backups/folders | POST/PATCH /backups/locations
+GET/PUT /settings/backup
 GET /dashboard (role-specific summary)
 ```
 

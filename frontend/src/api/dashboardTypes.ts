@@ -77,6 +77,9 @@ export interface AdministratorDashboardSummary {
   role: "administrator";
   lastBackupAt: string | null; // ISO timestamp when available
   lastBackupSucceeded: boolean | null;
+  backupSchedule?: { nextAt: string; missed: boolean; schedulerRunning: boolean; schedulerLastSeenAt: string | null };
+  backupAlert?: boolean;
+  laggingBackupLocations?: Array<{ id: string; label: string; enabled: boolean; available: boolean; lagging: boolean; lastSuccessAt: string | null }>;
   activeUserCount: number;
   staffAccounts?: DashboardStaffAccountSummary;
   configuration?: DashboardConfigurationSummary;

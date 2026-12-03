@@ -18,7 +18,7 @@ export function AdminDashboard({ summary }: AdminDashboardProps) {
         <DashboardStatCard
           label={en.dashboard.lastBackup}
           value={summary.lastBackupAt ? formatDateTime(summary.lastBackupAt) : en.dashboard.backupUnavailable}
-          helperText={summary.lastBackupAt === null ? en.dashboard.noBackupRecord : summary.lastBackupSucceeded === null ? en.dashboard.backupResultUnavailable : summary.lastBackupSucceeded ? en.dashboard.backupSucceeded : en.dashboard.backupFailed}
+          helperText={summary.backupAlert ? !summary.backupSchedule?.schedulerRunning ? "Automatic backups may not be running" : summary.backupSchedule?.missed ? "A missed backup is awaiting the scheduler" : "Backup needs attention" : summary.lastBackupAt === null ? en.dashboard.noBackupRecord : summary.lastBackupSucceeded === null ? en.dashboard.backupResultUnavailable : summary.lastBackupSucceeded ? en.dashboard.backupSucceeded : en.dashboard.backupFailed}
           icon={Database}
           action={{ to: "/admin/backup", label: en.dashboard.backupRecovery }}
         />

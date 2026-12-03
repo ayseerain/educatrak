@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import {
   BadgeCheck,
+  CircleAlert,
   CalendarClock,
   ClipboardCheck,
   DatabaseBackup,
@@ -24,6 +25,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { isLiveCashierApiEnabled } from "@/api/cashierApi";
+import { getLiveBackupOverview } from "@/api/backupApi";
 import { DropdownSelect } from "@/components/ui/DropdownSelect";
 import { can } from "@/lib/permissions";
 import type { AuthenticatedUser, Capability, Role } from "@/lib/types";
@@ -104,6 +106,7 @@ const ROLE_NAV_GROUPS: Record<Role, NavGroup[]> = {
         { label: en.nav.userAccess, to: "/admin/users", capability: "user.manage", icon: UsersRound },
         { label: en.nav.systemConfiguration, to: "/settings/school", capability: "settings.system.view", icon: Settings },
         { label: en.nav.backupRecovery, to: "/admin/backup", capability: "backup.view", icon: DatabaseBackup },
+        { label: "Backup settings", to: "/settings/backup", capability: "backup.manage", icon: SlidersHorizontal, liveOnly: true },
         { label: en.nav.securityEvents, to: "/admin/security-events", capability: "security.events.view", icon: ShieldCheck },
       ],
     },
@@ -160,6 +163,30 @@ export function Sidebar({ user, collapsed = false, onToggleSidebar = () => undef
   const navigate = useNavigate();
   const [accountSwitchError, setAccountSwitchError] = useState<string | null>(null);
   const [isSwitchingAccount, setIsSwitchingAccount] = useState(false);
+  const liveBackupStatus = isLiveCashierApiEnabled() && can(user, "backup.view");
+  const [backupNeedsAttention, setBackupNeedsAttention] = useState(false);
+  useEffect(() => {
+    if (!liveBackupStatus) {
+      setBackupNeedsAttention(false);
+      return;
+    }
+
+    let active = true;
+    const refreshBackupStatus = () => {
+      void getLiveBackupOverview(true).then((status) => {
+        if (active) setBackupNeedsAttention(status.stale || !status.schedule.schedulerRunning || status.schedule.missed || status.locations.some((location) => location.lagging));
+      }).catch(() => {
+        if (active) setBackupNeedsAttention(true);
+      });
+    };
+    refreshBackupStatus();
+    const timer = window.setInterval(refreshBackupStatus, 60_000);
+
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [liveBackupStatus, user.id, user.role]);
   const visibleGroups = ROLE_NAV_GROUPS[user.role].map((group) => ({
     ...group,
     items: group.items.filter((item) => can(user, item.capability) && (!item.liveOnly || isLiveCashierApiEnabled())),
@@ -243,6 +270,7 @@ export function Sidebar({ user, collapsed = false, onToggleSidebar = () => undef
                     >
                       <Icon aria-hidden="true" className="h-[18px] w-[18px] shrink-0" strokeWidth={2} />
                       <span className={collapsed ? "md:hidden" : undefined}>{item.label}</span>
+                      {item.to === "/admin/backup" && backupNeedsAttention && <><CircleAlert aria-hidden="true" className="h-4 w-4 shrink-0 text-status-warning" /><span className="sr-only">Backup needs attention</span></>}
                     </NavLink>
                   </li>
                 );

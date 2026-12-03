@@ -7,6 +7,8 @@ use App\Http\Requests\ChangePasswordRequest;
 use App\Http\Requests\LoginRequest;
 use App\Models\User;
 use App\Services\AuditLogger;
+use App\Services\BackupSettings;
+use App\Services\DatabaseBackupService;
 use App\Support\CapabilityMap;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -53,6 +55,18 @@ class AuthController extends Controller
 
     public function logout(Request $request, AuditLogger $auditLogger): JsonResponse
     {
+        $user = $request->user();
+        if ($user && app(BackupSettings::class)->signOutEnabled()) {
+            $userId = (int) $user->id;
+            defer(function () use ($userId): void {
+                try {
+                    $actor = User::query()->find($userId);
+                    app(DatabaseBackupService::class)->run('signout', $actor);
+                } catch (\Throwable $exception) {
+                    report($exception);
+                }
+            });
+        }
         $auditLogger->record($request, 'auth.logout', $request->user());
         Auth::guard('web')->logout();
         $request->session()->invalidate();

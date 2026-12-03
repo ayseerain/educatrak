@@ -14,6 +14,7 @@ use App\Models\SchoolYear;
 use App\Models\Student;
 use App\Models\User;
 use App\Models\VoidRequest;
+use App\Services\DatabaseBackupService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -171,6 +172,12 @@ class DashboardController extends Controller
     private function systemSummary(string $role): array
     {
         $backup = DB::table('backup_records')->orderByDesc('completed_at')->first();
+        $backupState = app(DatabaseBackupService::class)->overview(true);
+        $locations = collect($backupState['locations'])->map(function (array $location): array {
+            unset($location['path']);
+
+            return $location;
+        })->values();
         $summary = [
             'role' => $role,
             'lastBackupAt' => $backup?->completed_at,
@@ -180,6 +187,9 @@ class DashboardController extends Controller
                 default => null,
             },
             'activeUserCount' => User::query()->where('active', true)->count(),
+            'backupSchedule' => $backupState['schedule'],
+            'backupAlert' => $backupState['stale'] || ! $backupState['schedule']['schedulerRunning'] || ! $backupState['manualBackupAvailable'],
+            'laggingBackupLocations' => $locations->where('lagging', true)->values(),
         ];
 
         if ($role === 'super_admin') {

@@ -61,7 +61,7 @@ describe("live Registrar student list", () => {
   it("opens the live Add Student form and saves a valid student after options load", async () => {
     const requests: Record<string, unknown>[] = [];
     vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
-      if (url === "/api/student-record-options") return { ok: true, status: 200, json: async () => ({ data: { grades: [{ id: "1", name: "Grade 4", sections: [{ id: "2", name: "Orchid" }] }], statuses: ["enrolled", "inactive"] } }) };
+      if (url === "/api/student-record-options") return { ok: true, status: 200, json: async () => ({ data: { grades: [{ id: "1", name: "Grade 4", sections: [{ id: "2", name: "Orchid" }] }], sections: [{ id: "2", name: "Orchid", gradeLevel: "Grade 4" }, { id: "3", name: "Maple", gradeLevel: "Grade 5" }], statuses: ["enrolled", "inactive"] } }) };
       if (url === "/sanctum/csrf-cookie") return { ok: true, status: 204, json: async () => ({}) };
       if (url === "/api/students" && init?.method === "POST") {
         requests.push(JSON.parse(String(init.body)));
@@ -79,11 +79,12 @@ describe("live Registrar student list", () => {
     await user.click(screen.getByRole("button", { name: "Grade level" }));
     await user.click(screen.getByRole("menuitemradio", { name: "Grade 4" }));
     await user.click(screen.getByRole("button", { name: "Section" }));
-    await user.click(screen.getByRole("menuitemradio", { name: "Orchid" }));
+    expect(screen.getByRole("menuitemradio", { name: "Maple (Grade 5)" })).toBeInTheDocument();
+    await user.click(screen.getByRole("menuitemradio", { name: "Maple (Grade 5)" }));
     await user.click(screen.getByRole("button", { name: "Create student" }));
 
     expect(await screen.findByText("Saved profile")).toBeInTheDocument();
-    expect(requests[0]).toMatchObject({ lrn: "000000004001", grade_level_id: 1, section_id: 2, status: "enrolled" });
+    expect(requests[0]).toMatchObject({ lrn: "000000004001", grade_level_id: 1, section_id: 3, status: "enrolled" });
   });
 
   it("shows an options error instead of waiting indefinitely", async () => {
@@ -97,7 +98,7 @@ describe("live Registrar student list", () => {
 
   it("rejects an invalid LRN before sending a student record", async () => {
     const fetchMock = vi.fn(async (url: string) => {
-      if (url === "/api/student-record-options") return { ok: true, status: 200, json: async () => ({ data: { grades: [{ id: "1", name: "Grade 4", sections: [{ id: "2", name: "Orchid" }] }], statuses: ["enrolled", "inactive"] } }) };
+      if (url === "/api/student-record-options") return { ok: true, status: 200, json: async () => ({ data: { grades: [{ id: "1", name: "Grade 4", sections: [{ id: "2", name: "Orchid" }] }], sections: [{ id: "2", name: "Orchid", gradeLevel: "Grade 4" }], statuses: ["enrolled", "inactive"] } }) };
       throw new Error(`Unexpected request: ${url}`);
     });
     vi.stubGlobal("fetch", fetchMock);
@@ -111,7 +112,7 @@ describe("live Registrar student list", () => {
     await user.click(screen.getByRole("button", { name: "Grade level" }));
     await user.click(screen.getByRole("menuitemradio", { name: "Grade 4" }));
     await user.click(screen.getByRole("button", { name: "Section" }));
-    await user.click(screen.getByRole("menuitemradio", { name: "Orchid" }));
+    await user.click(screen.getByRole("menuitemradio", { name: "Orchid (Grade 4)" }));
     await user.click(screen.getByRole("button", { name: "Create student" }));
 
     expect(screen.getByRole("alert")).toHaveTextContent("LRN must be exactly 12 digits.");
@@ -179,7 +180,7 @@ describe("live Registrar student list", () => {
     const patchBodies: Record<string, unknown>[] = [];
     vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
       if (url === "/sanctum/csrf-cookie") return { ok: true, status: 204, json: async () => ({}) };
-      if (url === "/api/student-record-options") return { ok: true, status: 200, json: async () => ({ data: { grades: [{ id: "1", name: "Grade 4", sections: [{ id: "2", name: "Orchid" }] }], statuses: ["enrolled", "inactive"] } }) };
+      if (url === "/api/student-record-options") return { ok: true, status: 200, json: async () => ({ data: { grades: [{ id: "1", name: "Grade 4", sections: [{ id: "2", name: "Orchid" }] }], sections: [{ id: "2", name: "Orchid", gradeLevel: "Grade 4" }], statuses: ["enrolled", "inactive"] } }) };
       if (init?.method === "PATCH") {
         patchBodies.push(JSON.parse(String(init.body)));
         return patchBodies.length === 1

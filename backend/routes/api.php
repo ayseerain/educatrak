@@ -19,6 +19,7 @@ use App\Http\Controllers\Api\ReminderDeliveryController;
 use App\Http\Controllers\Api\SchoolStructureSettingsController;
 use App\Http\Controllers\Api\SecurityEventController;
 use App\Http\Controllers\Api\StudentController;
+use App\Http\Controllers\Api\StudentImportController;
 use App\Http\Controllers\Api\StudentStatementController;
 use App\Http\Controllers\Api\SystemSettingsController;
 use App\Http\Controllers\Api\UserAdministrationController;
@@ -55,7 +56,21 @@ Route::middleware('web')->group(function (): void {
                 ->middleware('capability:audit.view');
             Route::get('/backups', [BackupController::class, 'index'])
                 ->middleware('capability:backup.view');
-            Route::post('/backups', [BackupController::class, 'store'])
+            Route::post('/backups', [BackupController::class, 'run'])
+                ->middleware('capability:backup.manage');
+            Route::post('/backups/{backupRecord}/verify', [BackupController::class, 'verify'])
+                ->middleware('capability:backup.manage');
+            Route::get('/backups/locations', [BackupController::class, 'locations'])
+                ->middleware('capability:backup.view');
+            Route::get('/backups/folders', [BackupController::class, 'folders'])
+                ->middleware('capability:backup.manage');
+            Route::post('/backups/locations', [BackupController::class, 'addLocation'])
+                ->middleware('capability:backup.manage');
+            Route::patch('/backups/locations/{location}', [BackupController::class, 'setLocationEnabled'])
+                ->middleware('capability:backup.manage');
+            Route::get('/settings/backup', [BackupController::class, 'settings'])
+                ->middleware('capability:backup.manage');
+            Route::put('/settings/backup', [BackupController::class, 'updateSettings'])
                 ->middleware('capability:backup.manage');
             Route::get('/notifications', [NotificationLogController::class, 'index'])
                 ->middleware('capability:notification.view');
@@ -130,6 +145,10 @@ Route::middleware('web')->group(function (): void {
 
             Route::get('/students', [StudentController::class, 'index'])
                 ->middleware('capability:students.view');
+            Route::post('/students/import/preview', [StudentImportController::class, 'preview'])
+                ->middleware('capability:students.manage');
+            Route::post('/students/import/apply', [StudentImportController::class, 'apply'])
+                ->middleware('capability:students.manage');
             Route::post('/students', [StudentController::class, 'store'])
                 ->middleware('capability:students.manage');
             Route::get('/student-record-options', [StudentController::class, 'recordOptions'])

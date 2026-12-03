@@ -26,6 +26,14 @@
 - Working app in `mock` mode with `npm run dev`; `npm run build`, `npm run test`, `npm run e2e` all pass.
 - `README.md` (setup, modes, seed logins, folder guide), `DECISIONS.md` (every assumption), and a short `HANDOFF-TO-BACKEND.md` listing any API needs the UI discovered that are not in Section 28.2.
 
+### Live backup acceptance evidence
+
+Backup unit/feature tests and synthetic archive-generation tests establish application behavior under controlled tools and isolated test storage. They do not establish a successful dump from the deployed MySQL 8.4 server, a running Windows Task Scheduler task, or recovery readiness. Record those as separate deployment gates with a matching isolated server, scheduler host evidence, checksum verification, and restore results. See [Backup and Recovery](../04-Development/Backup-and-Recovery.md).
+
+### Live student masterlist import acceptance evidence
+
+The importer has frontend tests and focused Laravel feature tests for read-only preview, field mapping/application rules, idempotent replay, stale snapshots, and Registrar authorization. Run `frontend/src/test/studentImport.test.tsx` and `php artisan test --filter=StudentImportTest` in the supported environment (PHP 8.4.1+). Backend test source and `php -l` alone do not establish runtime behavior. Complete authenticated browser review for worksheet selection, confirmation, keyboard focus, responsive layout and role denial before marking the import's formal audit complete. See [Student Masterlist Import](../04-Development/Student-Masterlist-Import.md).
+
 ### 29.4 Local performance benchmark (SRS v3.0, proposed targets)
 
 Source: `06-Decisions/2026-11-22-srs-v3-policy-confirmations.md`, owner answer 6. These are proposed local-deployment targets, not service-level guarantees. **No measurement has been run yet.**

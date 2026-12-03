@@ -341,6 +341,7 @@ export interface StudentListItem {
 
 export interface StudentRecordOptions {
   grades: { id: string; name: string; sections: { id: string; name: string }[] }[];
+  sections: { id: string; name: string; gradeLevel: string | null }[];
   statuses: string[];
 }
 

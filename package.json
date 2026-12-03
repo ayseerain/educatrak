@@ -4,7 +4,11 @@
     "version": "0.1.0",
     "type": "module",
     "scripts": {
-        "dev": "cd frontend && npm run dev"
+        "dev": "cd frontend && npm run dev",
+        "scheduler:install": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/scheduler.ps1 -Action install",
+        "scheduler:status": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/scheduler.ps1 -Action status",
+        "scheduler:remove": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/scheduler.ps1 -Action remove",
+        "scheduler:test": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/scheduler.test.ps1"
     },
     "keywords": [],
     "author": "",

@@ -342,16 +342,38 @@ CREATE TABLE `audit_entries` (
   CONSTRAINT `audit_entries_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Columns trigger, requested_by, started_at, file_name and checksum_sha256 added by
--- 2026_11_23_214959_add_attempt_details_to_backup_records_table.
+-- Backup execution, location and verification metadata. The ordered Laravel
+-- migrations remain the schema source of truth; this is a descriptive reference.
 CREATE TABLE `backup_records` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, `trigger` VARCHAR(20) NULL,
-  `requested_by` BIGINT UNSIGNED NULL, `started_at` TIMESTAMP NULL, `result` VARCHAR(255) NOT NULL,
+  `requested_by` BIGINT UNSIGNED NULL, `verified_by` BIGINT UNSIGNED NULL,
+  `started_at` TIMESTAMP NULL, `result` VARCHAR(255) NOT NULL,
   `size_bytes` BIGINT UNSIGNED NULL, `file_name` VARCHAR(255) NULL, `checksum_sha256` CHAR(64) NULL,
-  `error` VARCHAR(255) NULL,
-  `completed_at` TIMESTAMP NOT NULL, `created_at` TIMESTAMP NULL, `updated_at` TIMESTAMP NULL,
-  PRIMARY KEY (`id`), KEY `backup_records_result_index` (`result`),
-  CONSTRAINT `backup_records_requested_by_foreign` FOREIGN KEY (`requested_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
+  `error` VARCHAR(255) NULL, `completed_at` TIMESTAMP NULL, `verified_at` TIMESTAMP NULL,
+  `created_at` TIMESTAMP NULL, `updated_at` TIMESTAMP NULL, PRIMARY KEY (`id`),
+  KEY `backup_records_result_index` (`result`), KEY `backup_records_started_at_idx` (`started_at`),
+  CONSTRAINT `backup_records_requested_by_foreign` FOREIGN KEY (`requested_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `backup_records_verified_by_foreign` FOREIGN KEY (`verified_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `backup_locations` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, `label` VARCHAR(80) NOT NULL,
+  `path` TEXT NOT NULL, `normalized_path_hash` CHAR(64) NOT NULL, `enabled` TINYINT(1) NOT NULL DEFAULT 1,
+  `created_by` BIGINT UNSIGNED NULL, `created_at` TIMESTAMP NULL, `updated_at` TIMESTAMP NULL,
+  PRIMARY KEY (`id`), UNIQUE KEY `backup_locations_normalized_path_hash_unique` (`normalized_path_hash`),
+  KEY `backup_locations_enabled_index` (`enabled`),
+  CONSTRAINT `backup_locations_created_by_foreign` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `backup_location_results` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, `backup_record_id` BIGINT UNSIGNED NOT NULL,
+  `backup_location_id` BIGINT UNSIGNED NOT NULL, `result` VARCHAR(20) NOT NULL, `file_name` VARCHAR(255) NULL,
+  `relative_path` TEXT NULL, `size_bytes` BIGINT UNSIGNED NULL, `checksum_sha256` CHAR(64) NULL,
+  `error` VARCHAR(250) NULL, `created_at` TIMESTAMP NULL, `updated_at` TIMESTAMP NULL,
+  PRIMARY KEY (`id`), UNIQUE KEY `backup_loc_result_pair_unique` (`backup_record_id`,`backup_location_id`),
+  KEY `backup_loc_result_recent_idx` (`backup_location_id`,`result`,`created_at`),
+  CONSTRAINT `backup_location_results_backup_record_id_foreign` FOREIGN KEY (`backup_record_id`) REFERENCES `backup_records` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `backup_location_results_backup_location_id_foreign` FOREIGN KEY (`backup_location_id`) REFERENCES `backup_locations` (`id`) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Columns file_sha256, submitted_at, reviewed_by, reviewed_at and review_note added by
@@ -381,6 +403,24 @@ CREATE TABLE `opening_balance_conversions` (
   CONSTRAINT `opening_balance_conversions_student_id_foreign` FOREIGN KEY (`student_id`) REFERENCES `students` (`id`) ON DELETE RESTRICT,
   CONSTRAINT `opening_balance_conversions_school_year_id_foreign` FOREIGN KEY (`school_year_id`) REFERENCES `school_years` (`id`) ON DELETE RESTRICT,
   CONSTRAINT `opening_balance_conversions_confirmed_by_foreign` FOREIGN KEY (`confirmed_by`) REFERENCES `users` (`id`) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Added by 2026_12_03_170000_create_student_import_batches_table.
+CREATE TABLE `student_import_batches` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, `uuid` CHAR(36) NOT NULL,
+  `imported_by` BIGINT UNSIGNED NOT NULL, `school_year_id` BIGINT UNSIGNED NULL,
+  `source_filename` VARCHAR(255) NULL, `idempotency_key` VARCHAR(64) NOT NULL, `request_hash` CHAR(64) NOT NULL,
+  `status` VARCHAR(20) NOT NULL DEFAULT 'applied', `total_rows` INT UNSIGNED NOT NULL DEFAULT 0,
+  `created_count` INT UNSIGNED NOT NULL DEFAULT 0, `updated_count` INT UNSIGNED NOT NULL DEFAULT 0,
+  `reactivated_count` INT UNSIGNED NOT NULL DEFAULT 0, `deactivated_count` INT UNSIGNED NOT NULL DEFAULT 0,
+  `unchanged_count` INT UNSIGNED NOT NULL DEFAULT 0, `blocked_count` INT UNSIGNED NOT NULL DEFAULT 0,
+  `result` JSON NOT NULL, `applied_at` TIMESTAMP NOT NULL,
+  `created_at` TIMESTAMP NULL, `updated_at` TIMESTAMP NULL, PRIMARY KEY (`id`),
+  UNIQUE KEY `student_import_batches_uuid_unique` (`uuid`),
+  UNIQUE KEY `student_import_idempotency_unique` (`imported_by`, `idempotency_key`),
+  KEY `student_import_actor_time_index` (`imported_by`, `applied_at`),
+  CONSTRAINT `student_import_batches_imported_by_foreign` FOREIGN KEY (`imported_by`) REFERENCES `users` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `student_import_batches_school_year_id_foreign` FOREIGN KEY (`school_year_id`) REFERENCES `school_years` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `payment_idempotency_keys` (

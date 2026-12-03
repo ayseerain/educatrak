@@ -3,8 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\User;
-use App\Services\DatabaseBackupService;
+use App\Services\BackupSchedule;
 use App\UserRole;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Process\PendingProcess;
 use Illuminate\Support\Facades\Cache;
@@ -17,220 +18,161 @@ class BackupReadTest extends TestCase
 {
     use RefreshDatabase;
 
-    private string $destination;
+    private string $temporaryRoot;
 
     protected function setUp(): void
     {
         parent::setUp();
-        $this->destination = sys_get_temp_dir().DIRECTORY_SEPARATOR.'educatrak-backup-test-'.uniqid();
-        File::ensureDirectoryExists($this->destination);
-        $fakeTool = sys_get_temp_dir().DIRECTORY_SEPARATOR.'educatrak-fake-mysqldump.exe';
-        File::put($fakeTool, '');
-        config([
-            'educatrak.backup.mysqldump_path' => $fakeTool,
-            'educatrak.backup.destination' => $this->destination,
-            'educatrak.backup.connection' => 'mysql',
-            'database.connections.mysql.database' => 'educatrak_fictional',
-            'database.connections.mysql.password' => 'fictional-secret',
-        ]);
+        $this->temporaryRoot = sys_get_temp_dir().DIRECTORY_SEPARATOR.'educatrak-backup-test-'.bin2hex(random_bytes(6));
+        File::ensureDirectoryExists($this->temporaryRoot);
     }
 
     protected function tearDown(): void
     {
-        File::deleteDirectory($this->destination);
+        CarbonImmutable::setTestNow();
+        File::deleteDirectory($this->temporaryRoot);
         parent::tearDown();
     }
 
-    public function test_administrator_can_view_backup_history_in_reverse_completion_order(): void
+    public function test_backup_overview_is_available_to_the_two_read_roles_and_redacts_paths(): void
     {
-        $administrator = User::factory()->create(['role' => UserRole::Admin]);
-        DB::table('backup_records')->insert([
-            ['result' => 'failed', 'size_bytes' => null, 'error' => 'Storage unavailable', 'completed_at' => '2026-10-24 03:00:00', 'created_at' => now(), 'updated_at' => now()],
-            ['result' => 'succeeded', 'size_bytes' => 2048, 'error' => null, 'completed_at' => '2026-10-25 03:00:00', 'created_at' => now(), 'updated_at' => now()],
+        $path = sys_get_temp_dir().DIRECTORY_SEPARATOR.'educatrak-fictional-backup-'.bin2hex(random_bytes(6));
+        self::assertTrue(mkdir($path));
+        $locationId = DB::table('backup_locations')->insertGetId([
+            'label' => 'Fictional test drive', 'path' => $path, 'normalized_path_hash' => hash('sha256', $path),
+            'enabled' => true, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $backupId = DB::table('backup_records')->insertGetId([
+            'trigger' => 'manual', 'result' => 'succeeded', 'size_bytes' => 2048,
+            'file_name' => 'educatrak-2026-12-03_at_16-00.zip', 'checksum_sha256' => str_repeat('a', 64),
+            'started_at' => now()->subMinute(), 'completed_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('backup_location_results')->insert([
+            'backup_record_id' => $backupId, 'backup_location_id' => $locationId, 'result' => 'succeeded',
+            'file_name' => 'educatrak-2026-12-03_at_16-00.zip', 'relative_path' => '.educatrak/backups/2026/12/educatrak-2026-12-03_at_16-00.zip',
+            'size_bytes' => 2048, 'checksum_sha256' => str_repeat('a', 64), 'created_at' => now(), 'updated_at' => now(),
         ]);
 
-        $this->actingAs($administrator)->getJson('/api/backups')
-            ->assertOk()
-            ->assertJsonPath('data.0.result', 'succeeded')
-            ->assertJsonPath('data.0.sizeBytes', 2048)
-            ->assertJsonPath('data.0.completedAt', '2026-10-25 03:00:00')
-            ->assertJsonPath('data.1.error', 'Storage unavailable');
-        $this->actingAs(User::factory()->create(['role' => UserRole::SuperAdmin]))->getJson('/api/backups')->assertOk();
+        foreach ([UserRole::Admin, UserRole::SuperAdmin] as $role) {
+            $response = $this->actingAs(User::factory()->create(['role' => $role]))->getJson('/api/backups')->assertOk()
+                ->assertJsonPath('data.latest.id', (string) $backupId)
+                ->assertJsonPath('data.latest.destinations.0.result', 'succeeded')
+                ->assertJsonPath('data.schedule.schedulerRunning', false);
+            $this->assertStringNotContainsString($path, $response->getContent());
+        }
+
+        $admin = User::factory()->create(['role' => UserRole::Admin]);
+        $response = $this->actingAs($admin)->getJson('/api/backups')->assertOk();
+        $this->assertSame($path, $response->json('data.locations.0.path'));
+        rmdir($path);
     }
 
-    public function test_only_backup_managers_receive_the_configured_destination_path(): void
+    public function test_only_administrator_can_manage_backup_routes(): void
     {
-        $administrator = User::factory()->create(['role' => UserRole::Admin]);
-        $superAdmin = User::factory()->create(['role' => UserRole::SuperAdmin]);
-
-        $this->actingAs($administrator)->getJson('/api/backups')
-            ->assertOk()
-            ->assertJsonPath('meta.destinationPath', realpath($this->destination));
-
-        $response = $this->actingAs($superAdmin)->getJson('/api/backups')->assertOk();
-        $this->assertArrayNotHasKey('destinationPath', $response->json('meta'));
-
-        config(['educatrak.backup.destination' => null]);
-        $this->actingAs($administrator)->getJson('/api/backups')
-            ->assertOk()
-            ->assertJsonPath('meta.destinationPath', null)
-            ->assertJsonPath('meta.manualBackupAvailable', false);
-
-        $missingDestination = $this->destination.DIRECTORY_SEPARATOR.'missing';
-        config(['educatrak.backup.destination' => $missingDestination]);
-        $this->actingAs($administrator)->getJson('/api/backups')
-            ->assertOk()
-            ->assertJsonPath('meta.destinationPath', $missingDestination)
-            ->assertJsonPath('meta.manualBackupAvailable', false);
-    }
-
-    public function test_non_administrators_cannot_view_backup_history(): void
-    {
-        $this->actingAs(User::factory()->create(['role' => UserRole::Accounting]))
-            ->getJson('/api/backups')
-            ->assertForbidden();
-    }
-
-    public function test_administrator_manual_backup_writes_checked_file_without_exposing_credentials(): void
-    {
-        $this->fakeDump("-- MySQL dump\nCREATE TABLE fictional (id int);\n-- Dump completed on 2026-11-23\n");
-        $administrator = User::factory()->create(['role' => UserRole::Admin]);
-
-        $response = $this->actingAs($administrator)->postJson('/api/backups')
-            ->assertCreated()
-            ->assertJsonPath('data.trigger', 'manual')
-            ->assertJsonPath('data.result', 'succeeded');
-
-        $files = File::files($this->destination);
-        $this->assertCount(1, $files);
-        $this->assertMatchesRegularExpression('/^educatrak-\d{8}-\d{6}-[a-z0-9]{8}\.sql$/', $files[0]->getFilename());
-        $this->assertSame(hash_file('sha256', $files[0]->getPathname()), $response->json('data.checksumSha256'));
-        $this->assertStringNotContainsString($this->destination, $response->getContent());
-        Process::assertRan(fn (PendingProcess $process): bool => ! str_contains(implode(' ', (array) $process->command), 'fictional-secret')
-            && in_array('--single-transaction', (array) $process->command, true)
-            && in_array('--set-gtid-purged=OFF', (array) $process->command, true));
-        $this->assertDatabaseHas('backup_records', ['trigger' => 'manual', 'requested_by' => $administrator->id, 'result' => 'succeeded']);
-        $this->assertDatabaseHas('audit_entries', ['action' => 'backup.requested', 'user_id' => $administrator->id]);
-        $this->assertDatabaseHas('audit_entries', ['action' => 'backup.succeeded', 'user_id' => $administrator->id]);
-    }
-
-    public function test_mariadb_dump_omits_mysql_only_gtid_option_even_with_mysql_laravel_driver(): void
-    {
-        $this->fakeDump("-- MariaDB dump\nCREATE TABLE fictional (id int);\n-- Dump completed on 2026-11-26\n", 'mariadb-dump  Ver 10.19 Distrib 10.11.19-MariaDB');
-
-        $this->artisan('educatrak:backup-database')->assertSuccessful();
-
-        Process::assertRan(fn (PendingProcess $process): bool => collect((array) $process->command)
-            ->contains(fn (string $argument): bool => str_starts_with($argument, '--result-file='))
-            && ! in_array('--set-gtid-purged=OFF', (array) $process->command, true));
-        $this->assertDatabaseHas('backup_records', ['result' => 'succeeded']);
-    }
-
-    public function test_unconfigured_executor_is_reported_and_manual_run_is_refused_without_running(): void
-    {
-        Process::fake();
-        $administrator = User::factory()->create(['role' => UserRole::Admin]);
-        $this->actingAs($administrator)->getJson('/api/backups')
-            ->assertOk()
-            ->assertJsonPath('meta.manualBackupAvailable', true)
-            ->assertJsonPath('meta.rotationEnabled', false)
-            ->assertJsonPath('meta.dailyAt', '21:00');
-
-        config(['educatrak.backup.mysqldump_path' => 'mysqldump']);
-        $this->actingAs($administrator)->getJson('/api/backups')
-            ->assertJsonPath('meta.manualBackupAvailable', false)
-            ->assertJsonPath('meta.unavailableReason', 'The backup tool path is not configured as a full path to an existing mysqldump executable.');
-        $this->actingAs($administrator)->postJson('/api/backups')->assertServiceUnavailable();
-        Process::assertNothingRan();
-        $this->assertDatabaseCount('backup_records', 0);
-    }
-
-    public function test_only_administrator_can_run_manual_backup(): void
-    {
-        Process::fake();
         foreach ([UserRole::SuperAdmin, UserRole::Accounting, UserRole::Cashier, UserRole::Registrar, UserRole::Auditor] as $role) {
-            $this->actingAs(User::factory()->create(['role' => $role]))->postJson('/api/backups')->assertForbidden();
+            $user = User::factory()->create(['role' => $role]);
+            $this->actingAs($user)->postJson('/api/backups')->assertForbidden();
+            $this->actingAs($user)->getJson('/api/backups/folders')->assertForbidden();
+            $this->actingAs($user)->getJson('/api/settings/backup')->assertForbidden();
         }
-        Process::assertNothingRan();
+
+        $this->actingAs(User::factory()->create(['role' => UserRole::Admin]))
+            ->getJson('/api/settings/backup')->assertOk()->assertJsonPath('data.time', '16:00')->assertJsonPath('data.signOutBackup', true);
     }
 
-    public function test_incomplete_dump_and_missing_destination_are_recorded_as_sanitized_failures(): void
+    public function test_manual_attempt_without_locations_is_recorded_as_a_failure(): void
     {
-        $this->fakeDump("-- MySQL dump\nCREATE TABLE fictional (id int);\n");
-        $this->artisan('educatrak:backup-database')->assertFailed();
-        $this->assertDatabaseHas('backup_records', ['trigger' => 'scheduled', 'result' => 'failed', 'error' => 'The backup file was empty or incomplete.', 'requested_by' => null]);
-        $this->assertSame([], File::files($this->destination));
+        $admin = User::factory()->create(['role' => UserRole::Admin]);
 
-        config(['educatrak.backup.destination' => null]);
-        $this->artisan('educatrak:backup-database')->assertFailed();
-        $this->assertDatabaseHas('backup_records', ['result' => 'failed', 'error' => 'The backup destination is not configured, does not exist, or is not writable.']);
+        $this->actingAs($admin)->postJson('/api/backups')->assertStatus(500)->assertJsonPath('data.result', 'failed');
 
-        config(['educatrak.backup.destination' => base_path('storage')]);
-        $this->artisan('educatrak:backup-database')->assertFailed();
-        $this->assertDatabaseHas('backup_records', ['result' => 'failed', 'error' => 'The backup destination must be outside the application folder.']);
+        $this->assertDatabaseHas('backup_records', ['trigger' => 'manual', 'requested_by' => $admin->id, 'result' => 'failed']);
+        $this->assertDatabaseHas('audit_entries', ['action' => 'backup.started', 'user_id' => $admin->id]);
+        $this->assertDatabaseHas('audit_entries', ['action' => 'backup.failed', 'user_id' => $admin->id]);
     }
 
-    public function test_privilege_failure_gets_a_fixed_hint_without_raw_tool_output(): void
+    public function test_manual_backup_writes_and_validates_an_archive_and_records_its_destination(): void
     {
-        Process::fake(fn (PendingProcess $process) => in_array('--version', (array) $process->command, true)
-            ? Process::result('mysqldump  Ver 8.4 Distrib MySQL Community Server')
-            : Process::result('', "mysqldump: Couldn't execute 'FLUSH TABLES': Access denied; you need the RELOAD or FLUSH_TABLES privilege for user 'edtk_app'@'127.0.0.1' (1227)", 2));
-
-        $this->artisan('educatrak:backup-database')->assertFailed();
-
-        $record = DB::table('backup_records')->sole();
-        $this->assertSame('The backup tool exited with code 2. The database account lacks a privilege the backup tool needs (see the backup guide).', $record->error);
-        $this->assertStringNotContainsString('edtk_app', (string) DB::table('audit_entries')->value('after'));
-    }
-
-    public function test_overlapping_backup_is_rejected_by_shared_lock(): void
-    {
-        Process::fake();
-        $lock = Cache::lock(DatabaseBackupService::LockName, 60);
-        $lock->get();
-
-        $this->actingAs(User::factory()->create(['role' => UserRole::Admin]))->postJson('/api/backups')->assertConflict();
-        $this->artisan('educatrak:backup-database')->assertFailed();
-        Process::assertNothingRan();
-        $lock->release();
-    }
-
-    public function test_rotation_keeps_thirty_daily_and_twelve_monthly_files_when_enabled(): void
-    {
-        config(['educatrak.backup.rotation_enabled' => true]);
-        $day = now('Asia/Manila')->startOfDay()->subDays(1);
-        $names = [];
-        for ($i = 0; $i < 400; $i++) {
-            $names[] = 'educatrak-'.$day->copy()->subDays($i)->format('Ymd').'-210000-aaaaaaaa.sql';
-            File::put($this->destination.DIRECTORY_SEPARATOR.end($names), 'old');
-        }
-        File::put($this->destination.DIRECTORY_SEPARATOR.'unrelated.sql', 'keep me');
-        $this->fakeDump("-- Dump completed\n");
-
-        $this->artisan('educatrak:backup-database')->assertSuccessful();
-
-        $remaining = collect(File::files($this->destination))->map->getFilename();
-        $this->assertContains('unrelated.sql', $remaining);
-        $this->assertContains($names[28], $remaining);
-        $this->assertNotContains($names[29], $remaining);
-        $dated = $remaining->filter(fn (string $name): bool => str_starts_with($name, 'educatrak-'));
-        $this->assertLessThanOrEqual(30 + 12, $dated->count());
-        $this->assertSame(12, $dated->map(fn (string $name): string => substr($name, 10, 6))->unique()->count());
-    }
-
-    private function fakeDump(string $contents, string $version = 'mysqldump  Ver 8.4 Distrib MySQL Community Server'): void
-    {
-        Process::fake(function (PendingProcess $process) use ($contents, $version) {
-            if (in_array('--version', (array) $process->command, true)) {
-                return Process::result($version);
+        $destination = $this->temporaryRoot.DIRECTORY_SEPARATOR.'fictional-drive';
+        File::ensureDirectoryExists($destination);
+        $dumpTool = $this->temporaryRoot.DIRECTORY_SEPARATOR.'fictional-mysqldump.exe';
+        File::put($dumpTool, 'test double');
+        $sql = "-- MySQL dump\nCREATE TABLE fictional_records (id INT);\n-- Dump completed on 2026-12-03\n";
+        config([
+            'educatrak.backup.connection' => 'mysql',
+            'educatrak.backup.mysqldump_path' => $dumpTool,
+            'database.connections.mysql.database' => 'fictional_educatrak',
+            'database.connections.mysql.username' => 'fictional_backup_user',
+            'database.connections.mysql.password' => 'fictional_test_secret',
+        ]);
+        Process::fake(function (PendingProcess $process) use ($sql) {
+            $command = (array) $process->command;
+            if (str_ends_with(strtolower((string) ($command[0] ?? '')), 'fsutil.exe')) {
+                return Process::result('Drive type is fixed drive');
             }
-            foreach ((array) $process->command as $argument) {
+            if (in_array('--version', $command, true)) {
+                return Process::result('mysqldump  Ver 8.4 Distrib MySQL Community Server');
+            }
+            foreach ($command as $argument) {
                 if (str_starts_with($argument, '--result-file=')) {
-                    file_put_contents(substr($argument, strlen('--result-file=')), $contents);
+                    file_put_contents(substr($argument, strlen('--result-file=')), $sql);
                 }
             }
 
             return Process::result();
         });
+        $admin = User::factory()->create(['role' => UserRole::Admin]);
+
+        $this->actingAs($admin)->postJson('/api/backups/locations', ['label' => 'Fictional USB', 'path' => $destination])->assertCreated();
+        $response = $this->actingAs($admin)->postJson('/api/backups')->assertCreated()->assertJsonPath('data.result', 'succeeded');
+
+        $archives = glob($destination.DIRECTORY_SEPARATOR.'.educatrak'.DIRECTORY_SEPARATOR.'backups'.DIRECTORY_SEPARATOR.'*'.DIRECTORY_SEPARATOR.'*'.DIRECTORY_SEPARATOR.'*.zip') ?: [];
+        self::assertCount(1, $archives);
+        $file = $archives[0];
+        self::assertSame($response->json('data.checksumSha256'), hash_file('sha256', $file));
+        $archive = new \ZipArchive;
+        self::assertSame(true, $archive->open($file, \ZipArchive::RDONLY));
+        self::assertSame(2, $archive->numFiles);
+        self::assertSame($sql, $archive->getFromName('educatrak.sql'));
+        $manifest = json_decode((string) $archive->getFromName('manifest.json'), true, flags: JSON_THROW_ON_ERROR);
+        self::assertSame('EducatraK', $manifest['app']);
+        self::assertSame(hash('sha256', $sql), $manifest['database']['sha256']);
+        $archive->close();
+        $this->assertDatabaseHas('backup_location_results', ['backup_record_id' => $response->json('data.id'), 'result' => 'succeeded', 'checksum_sha256' => $response->json('data.checksumSha256')]);
+        Process::assertRan(fn (PendingProcess $process): bool => ! str_contains(implode(' ', (array) $process->command), 'fictional_test_secret')
+            && in_array('--single-transaction', (array) $process->command, true)
+            && in_array('--set-gtid-purged=OFF', (array) $process->command, true));
+    }
+
+    public function test_enabled_signout_backup_uses_the_shared_service_for_all_six_roles(): void
+    {
+        foreach (UserRole::cases() as $role) {
+            $user = User::factory()->create(['role' => $role]);
+            $this->actingAs($user)->postJson('/api/auth/logout')->assertNoContent();
+            $this->assertDatabaseHas('backup_records', ['trigger' => 'signout', 'requested_by' => $user->id, 'result' => 'failed']);
+        }
+    }
+
+    public function test_schedule_catches_up_only_once_per_latest_elapsed_daily_window(): void
+    {
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-03 15:00:00', 'Asia/Manila'));
+        Cache::flush();
+        $schedule = app(BackupSchedule::class);
+
+        $this->assertTrue($schedule->isDue(), 'The prior day schedule is overdue before today’s configured time.');
+        $summary = $schedule->summary();
+        $this->assertTrue($summary['missed']);
+        $this->assertSame('2026-12-02T16:00:00+08:00', $summary['nextAt']);
+
+        DB::table('backup_records')->insert([
+            'trigger' => 'signout', 'result' => 'failed', 'started_at' => '2026-12-02 16:30:00',
+            'completed_at' => '2026-12-02 16:31:00', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $this->assertFalse($schedule->isDue(), 'A failed sign-out attempt counts for that window and must not be retried every minute.');
+        $this->assertSame('2026-12-03T16:00:00+08:00', $schedule->summary()['nextAt']);
+
+        $schedule->tick();
+        $this->assertTrue($schedule->summary()['schedulerRunning']);
+        CarbonImmutable::setTestNow();
     }
 }

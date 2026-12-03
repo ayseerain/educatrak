@@ -2,6 +2,8 @@
 
 > **SRS v3.0 policy reconciliation — November 22, 2026.** The dated project-owner confirmation in `06-Decisions/2026-11-22-srs-v3-policy-confirmations.md` supersedes conflicting active access text below for guardian management (Registrar only), ledger preparation/review (Cashier/Accounting), direct Cashier adjustments, Super Admin-only Accounting Officer assignment, Administrator manual backup, and the receipt title (`Acknowledgment Receipt`). Its November 23 owner answers add: Super Admin may view backup status but not run backups; the ledger-batch preparer may not confirm it; only the Registrar edits shared guardian contacts, after confirmation.
 
+> **Current backup permission contract — owner-approved December 3, 2026:** the complete Live API backup replacement grants `backup.view` to Super Admin and Administrator; `backup.manage` remains Administrator-only. All six roles can trigger the configured system sign-out backup without receiving management permissions. Backup locations, verification, settings, scheduler, and dashboard behavior are defined in `04-Development/Backup-and-Recovery.md`; MockDB parity is deferred.
+
 > **MockDB profile update — November 7, 2026.** In the frontend MockDB workflow, Registrar's `/students/:id` profile shows academic, personal, and guardian information without billing content. Personal fields are Registrar-only. Cashier and Accounting retain their existing financial profile behavior. Live API behavior is outside this change.
 
 > **Approved operational reassignment — November 5, 2026.** Older clearance, permit, and Cashier student-editing provisions are superseded. Registrar may view and manage the shared Students module's basic records, grade, section, and enrollment status without financial or guardian data. Cashier may view the shared module and perform approved billing actions, but cannot create or edit students. Accounting keeps its financial oversight permissions. Clearance and exam permits are not active features.
@@ -117,6 +119,7 @@ This is the implementation-level role list. `F` = full/write access, `R` = read-
 | `import.run` | | | | | | |
 | `security.events.view` (account and authentication events) | F | F | | | | |
 | `audit.view` (financial/change audit) | F | | | | F | |
+| `backup.view` | F | F | | | | |
 | `backup.manage` | | F | | | | |
 
 \* **Registrar (`REG`)** sees only: student name, LRN, grade and section, and clearance status with a reason that **hides amounts**. No payment history, no guardian contact details, no account details — see Section 6.2, rule 5, and the reconciliation in Section 30, item 2.

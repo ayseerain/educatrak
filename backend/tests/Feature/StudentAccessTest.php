@@ -77,6 +77,8 @@ class StudentAccessTest extends TestCase
             ->assertJsonPath('data.grades.0.name', 'Kinder')
             ->assertJsonPath('data.grades.3.name', 'Grade 3')
             ->assertJsonPath('data.grades.3.sections.0.name', 'Acacia')
+            ->assertJsonPath('data.sections.0.name', 'Acacia')
+            ->assertJsonPath('data.sections.0.gradeLevel', 'Grade 3')
             ->assertJsonPath('data.statuses', ['enrolled', 'inactive'])
             ->assertJsonMissingPath('data.grades.3.sections.1');
     }
@@ -391,6 +393,26 @@ class StudentAccessTest extends TestCase
 
         $this->assertDatabaseHas('audit_entries', ['action' => 'student.created', 'entity_id' => (string) $created, 'user_id' => $registrar->id]);
         $this->assertDatabaseHas('audit_entries', ['action' => 'student.updated', 'entity_id' => (string) $created, 'user_id' => $registrar->id]);
+    }
+
+    public function test_registrar_can_assign_an_active_section_configured_for_another_grade(): void
+    {
+        $registrar = User::factory()->create(['role' => UserRole::Registrar]);
+        $gradeFour = (int) DB::table('grade_levels')->where('name', 'Grade 4')->value('id');
+        $gradeFive = (int) DB::table('grade_levels')->where('name', 'Grade 5')->value('id');
+        $sectionId = DB::table('sections')->insertGetId(['grade_level_id' => $gradeFive, 'name' => 'Maple (fictional)', 'active' => true, 'created_at' => now(), 'updated_at' => now()]);
+        $payload = ['lrn' => '000000004901', 'full_name' => 'Cross Grade Fictional Student', 'grade_level_id' => $gradeFour, 'section_id' => $sectionId, 'status' => 'enrolled'];
+
+        $createdId = $this->actingAs($registrar)->postJson('/api/students', $payload)
+            ->assertCreated()
+            ->assertJsonPath('data.gradeLevel', 'Grade 4')
+            ->assertJsonPath('data.section', 'Maple (fictional)')
+            ->json('data.id');
+
+        $this->actingAs($registrar)->patchJson('/api/students/'.$createdId, $payload)
+            ->assertOk()
+            ->assertJsonPath('data.gradeLevel', 'Grade 4')
+            ->assertJsonPath('data.section', 'Maple (fictional)');
     }
 
     public function test_registrar_returns_422_for_invalid_lrn_formats(): void

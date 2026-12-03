@@ -109,6 +109,18 @@ class StudentController extends Controller
     public function recordOptions(): JsonResponse
     {
         CanonicalGradeLevels::ensure();
+        $sections = Section::query()
+            ->where('active', true)
+            ->whereNull('archived_at')
+            ->with('gradeLevel:id,name')
+            ->orderBy('name')
+            ->get(['id', 'grade_level_id', 'name'])
+            ->map(fn (Section $section): array => [
+                'id' => (string) $section->id,
+                'name' => $section->name,
+                'gradeLevel' => $section->gradeLevel?->name,
+            ])
+            ->values();
         $grades = GradeLevel::query()
             ->where('active', true)
             ->orderBy('sort_order')
@@ -127,7 +139,7 @@ class StudentController extends Controller
             ])
             ->values();
 
-        return response()->json(['data' => ['grades' => $grades, 'statuses' => ['enrolled', 'inactive']]]);
+        return response()->json(['data' => ['grades' => $grades, 'sections' => $sections, 'statuses' => ['enrolled', 'inactive']]]);
     }
 
     public function update(UpsertStudentRequest $request, Student $student): JsonResponse
@@ -155,8 +167,8 @@ class StudentController extends Controller
         $attributes = $request->validated();
         $section = Section::query()->lockForUpdate()->find($attributes['section_id']);
 
-        if ($section === null || (int) $section->grade_level_id !== (int) $attributes['grade_level_id']) {
-            throw ValidationException::withMessages(['section_id' => 'The selected section does not belong to the selected grade level.']);
+        if ($section === null) {
+            throw ValidationException::withMessages(['section_id' => 'The selected section is unavailable.']);
         }
         if (($section->archived_at !== null || ! $section->active) && ($student === null || (int) $student->section_id !== (int) $section->id)) {
             throw ValidationException::withMessages(['section_id' => 'The selected section is unavailable for new assignments.']);
