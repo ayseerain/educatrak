@@ -14,6 +14,7 @@ class NotificationLog extends Model
 
     protected $fillable = [
         'student_id',
+        'guardian_id',
         'payment_id',
         'installment_id',
         'delivery_key',
@@ -32,6 +33,11 @@ class NotificationLog extends Model
     public function student(): BelongsTo
     {
         return $this->belongsTo(Student::class);
+    }
+
+    public function guardian(): BelongsTo
+    {
+        return $this->belongsTo(Guardian::class);
     }
 
     public function payment(): BelongsTo

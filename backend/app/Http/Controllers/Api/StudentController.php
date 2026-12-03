@@ -73,7 +73,7 @@ class StudentController extends Controller
         $canViewFinancialContext = CapabilityMap::allows($user->role, 'students.financial.view');
         $student->load(['gradeLevel:id,name', 'section:id,name']);
         if ($canViewGuardianContacts) {
-            $student->load(['guardians:id,full_name,relationship,email,mobile,email_status']);
+            $student->load(['guardians:id,full_name,relationship,email,mobile,email_status,sms_reminder_opted_in,sms_reminder_opted_in_at']);
         }
         if ($canViewFinancialContext) {
             $student->loadSum(
@@ -207,12 +207,25 @@ class StudentController extends Controller
 
         $guardian ??= new Guardian;
         $isNewGuardian = ! $guardian->exists;
+        $previousSmsOptIn = (bool) $guardian->sms_reminder_opted_in;
+        $previousSmsOptInAt = $guardian->sms_reminder_opted_in_at?->toISOString();
+        $previousMobile = $guardian->mobile;
         $relationship = trim((string) $input['guardian_relationship']);
         $guardian->fill([
             'full_name' => trim((string) $input['guardian_name']),
             'email' => filled($input['guardian_email'] ?? null) ? trim((string) $input['guardian_email']) : null,
             'mobile' => filled($input['guardian_mobile'] ?? null) ? trim((string) $input['guardian_mobile']) : null,
         ]);
+        if (array_key_exists('guardian_sms_reminder_opted_in', $input)) {
+            $smsOptedIn = (bool) $input['guardian_sms_reminder_opted_in'] && filled($input['guardian_mobile'] ?? null);
+            $guardian->sms_reminder_opted_in = $smsOptedIn;
+            $guardian->sms_reminder_opted_in_at = $smsOptedIn
+                ? (($previousSmsOptIn && $previousMobile === $guardian->mobile) ? $guardian->sms_reminder_opted_in_at : now())
+                : null;
+        } elseif ($previousMobile !== $guardian->mobile) {
+            $guardian->sms_reminder_opted_in = false;
+            $guardian->sms_reminder_opted_in_at = null;
+        }
         $changedContactFields = $isNewGuardian ? [] : array_keys($guardian->getDirty());
         $affectedStudentIds = $changedContactFields === []
             ? []
@@ -232,6 +245,8 @@ class StudentController extends Controller
                 'student_id' => (string) $student->id,
                 'guardian_id' => (string) $guardian->id,
                 'relationship' => $relationship,
+                'sms_reminder_opted_in' => (bool) $guardian->sms_reminder_opted_in,
+                'sms_reminder_opted_in_at' => $guardian->sms_reminder_opted_in_at?->toISOString(),
             ]);
 
             return;
@@ -254,6 +269,16 @@ class StudentController extends Controller
                 'guardian_id' => (string) $guardian->id,
                 'relationship' => $previousRelationship,
             ], $after);
+        }
+        if ($previousSmsOptIn !== (bool) $guardian->sms_reminder_opted_in
+            || $previousSmsOptInAt !== $guardian->sms_reminder_opted_in_at?->toISOString()) {
+            $this->auditLogger->record($request, 'guardian.sms_reminder_consent_updated', $guardian, [
+                'sms_reminder_opted_in' => $previousSmsOptIn,
+                'sms_reminder_opted_in_at' => $previousSmsOptInAt,
+            ], [
+                'sms_reminder_opted_in' => (bool) $guardian->sms_reminder_opted_in,
+                'sms_reminder_opted_in_at' => $guardian->sms_reminder_opted_in_at?->toISOString(),
+            ]);
         }
     }
 
@@ -280,6 +305,8 @@ class StudentController extends Controller
                 'email' => $guardian->email,
                 'mobile' => $guardian->mobile,
                 'emailStatus' => $guardian->email_status,
+                'smsReminderOptedIn' => (bool) $guardian->sms_reminder_opted_in,
+                'smsReminderOptedInAt' => $guardian->sms_reminder_opted_in_at?->toISOString(),
             ])->values();
         }
 

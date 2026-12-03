@@ -30,6 +30,8 @@ export async function listNotificationLogs(filters: {
   lastPage: number;
   total: number;
   perPage: number;
+  availableReminderChannels: Array<"email" | "sms">;
+  reminderUnavailableReason: string | null;
 }> {
   const query = new URLSearchParams();
   if (filters.status) query.set("status", filters.status);
@@ -40,7 +42,7 @@ export async function listNotificationLogs(filters: {
   query.set("per_page", String(filters.perPage ?? 10));
   const result = await request<{
     data: NotificationLogEntry[];
-    meta: { currentPage: number; lastPage: number; total: number; perPage: number };
+    meta: { currentPage: number; lastPage: number; total: number; perPage: number; availableReminderChannels: Array<"email" | "sms">; reminderUnavailableReason: string | null };
   }>(`/notifications${query.size ? `?${query}` : ""}`);
   return { ...result, ...result.meta };
 }

@@ -120,7 +120,7 @@ export function LiveAccountWizardPage() {
 
   const canCreate = ready && current.data !== undefined && !current.isFetching && confirmed && !create.isPending;
 
-  return <>
+  return <div className="mx-auto w-full max-w-5xl">
     <PageHeader title="New account" description="Set up a billing account for one student in the current school year." backTo="/accounts" />
     {options.isPending && <LoadingState message="Loading school year and payment plans…" layout="list" />}
     {options.isError && <ErrorState message={options.error.message} onRetry={() => void options.refetch()} />}
@@ -202,5 +202,5 @@ export function LiveAccountWizardPage() {
         </div>
       </section>}
     </Card>}
-  </>;
+  </div>;
 }

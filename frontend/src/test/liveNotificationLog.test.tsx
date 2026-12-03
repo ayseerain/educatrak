@@ -16,7 +16,6 @@ function CurrentSearch() {
 
 describe("live notification log", () => {
   beforeEach(() => {
-    vi.stubEnv("VITE_REMINDER_DELIVERY_ENABLED", "");
     vi.mocked(listNotificationLogs).mockResolvedValue({
     data: [{
       id: "notification-1",
@@ -38,6 +37,8 @@ describe("live notification log", () => {
     lastPage: 1,
     total: 1,
     perPage: 10,
+    availableReminderChannels: ["email"],
+    reminderUnavailableReason: null,
     });
   });
   afterEach(() => vi.unstubAllEnvs());
@@ -86,7 +87,7 @@ describe("live notification log", () => {
     expect(screen.queryByRole("dialog", { name: "Notification entry" })).not.toBeInTheDocument();
   });
 
-  it("keeps retry unavailable while the delivery switch is off", async () => {
+  it("keeps retry unavailable when no delivery provider is configured", async () => {
     vi.mocked(listNotificationLogs).mockResolvedValue({
       data: [{
         id: "notification-failed",
@@ -108,16 +109,17 @@ describe("live notification log", () => {
       lastPage: 1,
       total: 1,
       perPage: 10,
+      availableReminderChannels: [],
+      reminderUnavailableReason: "Configure an outbound email provider or Twilio on the server to send reminders.",
     });
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter><LiveNotificationLog user={cashier} /></MemoryRouter></QueryClientProvider>);
 
-    expect(await screen.findByRole("status")).toHaveTextContent("Reminder retry is unavailable until delivery policies are approved.");
+    expect(await screen.findByText("Configure an outbound email provider or Twilio on the server to send reminders.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
     expect(retryNotification).not.toHaveBeenCalled();
   });
 
-  it("shows retry only when delivery is enabled", async () => {
-    vi.stubEnv("VITE_REMINDER_DELIVERY_ENABLED", "true");
+  it("shows retry only when that channel has a configured delivery provider", async () => {
     vi.mocked(listNotificationLogs).mockResolvedValue({
       data: [{
         id: "notification-failed",
@@ -139,6 +141,8 @@ describe("live notification log", () => {
       lastPage: 1,
       total: 1,
       perPage: 10,
+      availableReminderChannels: ["email"],
+      reminderUnavailableReason: null,
     });
     vi.spyOn(window, "confirm").mockReturnValue(true);
     vi.mocked(retryNotification).mockResolvedValue({ data: {

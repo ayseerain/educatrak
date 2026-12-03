@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Models\NotificationLog;
+use App\Support\ReminderDeliveryPolicy;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -23,15 +24,22 @@ class DeliverNotification implements ShouldQueue
     public function handle(): void
     {
         $log = NotificationLog::query()
-            ->with(['installment.billingAccount.student', 'payment.billingAccount', 'payment.receipt'])
+            ->with(['installment.billingAccount.student', 'payment.billingAccount', 'payment.receipt', 'guardian'])
             ->find($this->notificationLogId);
 
         if ($log === null || $log->status !== 'queued') {
             return;
         }
 
-        if ($log->kind === 'reminder' && ! $this->remindersEnabled()) {
-            $this->markFailed($log, 'Reminder delivery is disabled.');
+        if ($log->kind === 'reminder' && ! in_array($log->channel, ReminderDeliveryPolicy::availableChannels(), true)) {
+            $this->markFailed($log, 'Reminder delivery is disabled or its outbound provider is not configured.');
+
+            return;
+        }
+        if ($log->kind === 'reminder' && $log->channel === 'sms'
+            && ($log->guardian === null || ! $log->guardian->sms_reminder_opted_in
+                || $log->guardian->mobile !== $log->guardian_mobile)) {
+            $this->markFailed($log, 'SMS consent is no longer valid for this guardian mobile number.');
 
             return;
         }
@@ -86,11 +94,6 @@ class DeliverNotification implements ShouldQueue
                     : 'The '.strtoupper($log->channel).' provider rejected or could not accept this notification.',
             );
         }
-    }
-
-    private function remindersEnabled(): bool
-    {
-        return config('services.reminders.enabled') === true || config('services.reminders.enabled') === 'true';
     }
 
     private function message(NotificationLog $log): ?string

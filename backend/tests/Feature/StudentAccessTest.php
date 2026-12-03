@@ -264,6 +264,7 @@ class StudentAccessTest extends TestCase
             'guardian_relationship' => 'Parent',
             'guardian_email' => 'guardian.link@example.test',
             'guardian_mobile' => '09170000001',
+            'guardian_sms_reminder_opted_in' => true,
         ];
 
         $studentId = $this->actingAs($registrar)->postJson('/api/students', $payload)
@@ -277,6 +278,7 @@ class StudentAccessTest extends TestCase
             'id' => $guardianId,
             'full_name' => 'Guardian Link Sample',
             'relationship' => 'Parent',
+            'sms_reminder_opted_in' => true,
         ]);
         $this->assertDatabaseHas('guardian_student', [
             'guardian_id' => $guardianId,
@@ -289,6 +291,10 @@ class StudentAccessTest extends TestCase
             'entity_id' => (string) $studentId,
             'user_id' => $registrar->id,
         ]);
+        $guardianResponse = $this->actingAs($registrar)->getJson('/api/students/'.$studentId)
+            ->assertOk()
+            ->assertJsonPath('data.guardians.0.smsReminderOptedIn', true);
+        $this->assertNotNull($guardianResponse->json('data.guardians.0.smsReminderOptedInAt'));
     }
 
     public function test_student_creation_is_rolled_back_when_audit_recording_fails(): void
@@ -365,6 +371,60 @@ class StudentAccessTest extends TestCase
             'student_id' => $student->id,
             'relationship' => 'Aunt',
             'is_primary' => true,
+        ]);
+    }
+
+    public function test_changing_guardian_mobile_clears_sms_opt_in_and_records_the_consent_change(): void
+    {
+        $registrar = User::factory()->create(['role' => UserRole::Registrar]);
+        [$gradeId, $sectionId] = $this->createStudentPlacement();
+        $student = Student::factory()->create([
+            'lrn' => '000000006104',
+            'full_name' => 'SMS Consent Sample Student',
+            'grade_level_id' => $gradeId,
+            'section_id' => $sectionId,
+            'status' => 'enrolled',
+        ]);
+        $guardianId = DB::table('guardians')->insertGetId([
+            'full_name' => 'SMS Consent Sample Guardian',
+            'relationship' => 'Parent',
+            'mobile' => '09170000004',
+            'sms_reminder_opted_in' => true,
+            'sms_reminder_opted_in_at' => now()->subDay(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('guardian_student')->insert([
+            'guardian_id' => $guardianId,
+            'student_id' => $student->id,
+            'is_primary' => true,
+            'relationship' => 'Parent',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs($registrar)->patchJson('/api/students/'.$student->id, [
+            'lrn' => '000000006104',
+            'full_name' => 'SMS Consent Sample Student',
+            'grade_level_id' => $gradeId,
+            'section_id' => $sectionId,
+            'status' => 'enrolled',
+            'guardian_id' => $guardianId,
+            'guardian_name' => 'SMS Consent Sample Guardian',
+            'guardian_relationship' => 'Parent',
+            'guardian_mobile' => '09170000005',
+            'guardian_sms_reminder_opted_in' => false,
+        ])->assertOk();
+
+        $this->assertDatabaseHas('guardians', [
+            'id' => $guardianId,
+            'mobile' => '09170000005',
+            'sms_reminder_opted_in' => false,
+            'sms_reminder_opted_in_at' => null,
+        ]);
+        $this->assertDatabaseHas('audit_entries', [
+            'action' => 'guardian.sms_reminder_consent_updated',
+            'entity_id' => (string) $guardianId,
         ]);
     }
 

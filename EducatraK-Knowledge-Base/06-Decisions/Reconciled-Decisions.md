@@ -24,6 +24,10 @@ Recorded Sunday, October 25, 2026 — 12:55:14 Asia/Manila. These are implementa
 1. **Staff account archive lifecycle.** Disable login immediately when an authorized Administrator or Super Admin archives an account. Start a configurable 30-day restore window at `archived_at`. At expiry, anonymize account identifiers and personal fields, including corresponding audit snapshots, while retaining user IDs, roles, archive metadata, linked financial references, and audit history. Do not physically delete the user row or linked records.
 2. **Reminder delivery.** Support email and SMS reminders; use Twilio for SMS. Read credentials from server environment configuration. Keep provider-accepted messages `queued` until a delivery result is confirmed; verify Twilio status callbacks with its request signature. Permit explicit retry only for failed attempts and leave uncertain provider responses pending to prevent duplicate sends. Record an optional SMS load cost without adding it to student balances.
 
+### Reminder policy clarification — Thursday, December 03, 2026 — 21:00:56 Asia/Manila
+
+The requester confirmed manual batches, the existing channel/retry/delivery rules, and a limit of 50 recipient messages per Manila calendar day. SMS requires explicit recorded guardian opt-in. This implementation stores the opt-in with its confirmation timestamp, clears it when the mobile number changes without renewed confirmation, and enforces the limit server-side. Provider configuration and queue-worker operation remain deployment prerequisites; this record does not claim MCA-wide legal or privacy review of consent wording.
+
 ## 31. Decisions adopted by explicit task direction
 
 Recorded Sunday, October 25, 2026 — 12:55:14 Asia/Manila. These are implementation approvals supplied by the requester during this refinement task, not separate evidence of MCA-wide policy approval.

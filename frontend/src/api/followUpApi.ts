@@ -13,7 +13,7 @@ export interface FollowUpItem {
   amountDueCents: number;
   daysOverdue: number;
   status: "due_soon" | "overdue";
-  guardians: { name: string; email: string | null; mobile: string | null; emailStatus: string }[];
+  guardians: { name: string; email: string | null; mobile: string | null; emailStatus: string; smsReminderOptedIn: boolean }[];
   lastReminderAt: string | null;
 }
 
@@ -56,7 +56,7 @@ export async function getFollowUpItems(filters: FollowUpFilters = {}) {
   query.set("per_page", String(filters.perPage ?? 10));
   const response = await request<{
     data: FollowUpItem[];
-    meta: { currentPage: number; lastPage: number; total: number; perPage: number; today: string };
+    meta: { currentPage: number; lastPage: number; total: number; perPage: number; today: string; availableReminderChannels: Array<"email" | "sms">; reminderUnavailableReason: string | null; dailyRecipientLimit: number; recipientsSentToday: number; recipientsRemainingToday: number };
   }>(`/follow-up${query.size ? `?${query}` : ""}`);
   return { ...response, ...response.meta };
 }

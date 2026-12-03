@@ -311,7 +311,7 @@ For each screen below:
 - **Documented access:** ACC only
 - **Build scope:** Fee schedules/items and documented lifecycle; edits affect new accounts only.
 - **Build status:** [x] Built
-- **Resume Note:** Production `/settings/fees` reads persisted schedules and versioned items through `/api/settings/finance/fees` for ACC only. Accounting can add items, revise by creating a linked version, and deactivate; each mutation has an audit entry, deletion is unavailable, and prior fee/account snapshots remain intact. API mutation coverage is in `FinanceSettingsMutationTest.php`; read and Accounting UI coverage is in `FinanceSettingsReadTest.php` and `liveFinanceSettings.test.tsx`. Formal Phase 2 audit remains pending.
+- **Resume Note:** Production `/settings/fees` reads persisted schedules and versioned items through `/api/settings/finance/fees` for ACC only. Accounting can add items to existing schedules or create the current-year schedule with its first fee item for any active grade, revise by creating a linked version, and deactivate; each mutation has an audit entry, deletion is unavailable, and prior fee/account snapshots remain intact. API mutation coverage is in `FinanceSettingsMutationTest.php`; read and Accounting UI coverage is in `FinanceSettingsReadTest.php` and `liveFinanceSettings.test.tsx`. Formal Phase 2 audit remains pending.
 
 ### B32. Payment Plans — M9
 
@@ -406,11 +406,11 @@ Updated: Monday, October 26, 2026 — 10:26:27 +08:00. The MockDB archive confir
 
 ### B41. Student Masterlist Import — M2
 
-- **Route:** `/students/import`
+- **Route:** `/student-import` (standalone Registrar page; `/students/import` redirects here)
 - **Documented access:** Registrar (`student.edit`); MockDB only.
 - **Build scope:** Phase 1 interface for CSV/XLSX selection, column-mapping and review waiting states, row-warning preview structure, and final confirmation affordance.
 - **Build status:** [x] Phase 1 UI built
-- **Resume Note:** The Live API workflow now reads CSV/XLSX, supports worksheet and column selection, requests a read-only server preview, and applies confirmed changes through Registrar-only endpoints. It matches by 12-digit LRN, changes grade/section only for existing students, reactivates matching Inactive students, and leaves missing enrolled students unchanged unless selected. Guardian writes and all financial changes are excluded. The MockDB route remains the original file-selection-only prototype and does not parse or apply imports. Focused tests: `frontend/src/test/studentImport.test.tsx`; backend feature coverage: `backend/tests/Feature/StudentImportTest.php`. Frontend full suite and production build pass. PHP syntax checks pass; backend feature execution awaits PHP 8.4+ because the available CLI is 8.3.37. Formal visual/browser audit remains pending.
+- **Resume Note:** The Live API workflow reads CSV/XLSX, supports worksheet and column selection, requests a read-only server preview, and applies confirmed changes through Registrar-only endpoints. It matches by 12-digit LRN, changes grade/section only for existing students, reactivates matching Inactive students, and leaves missing enrolled students unchanged unless selected. Guardian writes and all financial changes are excluded. The MockDB route remains the original file-selection-only prototype. The sidebar presents this as the standalone **Import** page; the Students page has no import shortcut. On December 3, 2026, authenticated Chrome acceptance with a two-sheet fictional XLSX verified Registrar preview/apply, cashier denial, a newly created enrolled record, reactivation with identity preserved and grade/section changed, selected missing-student deactivation, Escape dismissal with focus returned to the opener, and no horizontal overflow at 390px. PHP 8.4.28 ran the focused backend suite (6 tests, 46 assertions) and full Laravel suite (245 tests, 243 passed, 2 skipped, 2,336 assertions); full frontend passed 314 tests and the production build passed with the existing >500 kB chunk warning. A keyboard focus-return regression is covered in `frontend/src/test/studentImport.test.tsx`. Temporary acceptance data was removed after owner confirmation; no real student data was used.
 ---
 
 # 2. Cross-Check & Audit Phase
@@ -912,8 +912,8 @@ A screen is never marked audited merely because it was previously built.
   - **Resume Note:** Production Administrator security events and the separate Auditor-only financial-change audit read persisted events through their role-specific APIs; Accounting is denied the latter. See B39 evidence above; focused audit authorization tests and the full Laravel suite pass when bundled PHP extensions are loaded, and formal Phase 2 audit remains pending.
 - [x] B40 — **Backup & Recovery** (`/admin/backup`)
   - **Resume Note:** Live API page/settings implementation is in `frontend/src/features/backup/LiveBackupPage.tsx` and `BackupSettingsPage.tsx`; the prior mock route behavior remains unchanged. See the detailed Build Resume Note above; formal Phase 2 audit remains pending.
-- [x] B41 — **Student Masterlist Import** (`/students/import`)
-  - **Resume Note:** The Live API workflow, parser, preview/apply service, import batch, and audit path are implemented. See the detailed Build Resume Note above and `04-Development/Student-Masterlist-Import.md`. Frontend tests/build and PHP syntax checks pass; Laravel feature tests require the supported PHP 8.4+ runtime. MockDB remains a selection-only prototype.
+- [x] B41 — **Student Masterlist Import** (`/student-import`)
+  - **Resume Note:** The Live API workflow, parser, preview/apply service, import batch, and audit path are implemented. See the detailed Build Resume Note above and `04-Development/Student-Masterlist-Import.md`. PHP 8.4.28 focused/full Laravel suites and the full frontend suite/build pass. MockDB remains a selection-only prototype.
 
 ## Cross-Check & Audit Phase Summary
 
@@ -997,8 +997,8 @@ A screen is never marked audited merely because it was previously built.
   - **Resume Note:** Administrator receives security events; Super Admin receives security events plus read-only finance/change audit; Auditor receives read-only finance/change audit; Accounting has no separate audit workspace. API, route-capability, and role navigation checks cover the split. Browser, actor-retention, screen-reader, contrast, and all-role evidence remain open.
 - [ ] A40 — **Backup & Recovery** (`/admin/backup`)
   - **Resume Note:** The replacement API, UI, migration, scheduler helper, sign-out integration and automated tests are implemented. Authenticated browser acceptance, real MySQL 8.4 fictional-data ZIP backup/verification and isolated restore passed on December 3, 2026; the Laravel suite passed 237 tests with 2 skips. Windows denied temporary Task Scheduler registration (`Access is denied`), and no production task or deployment-host run was performed. A40 remains open for deployment-host scheduling/destination acceptance.
-- [ ] A41 — **Student Masterlist Import** (`/students/import`)
-  - **Resume Note:** Formal browser audit remains pending. The Live workflow is covered by frontend tests and the backend has focused feature tests, but those PHP tests could not run under the available PHP 8.3.37 CLI (Composer requires 8.4.1+). Next: rerun `StudentImportTest` under supported PHP 8.4+, then inspect authenticated Registrar and denied-role behavior, keyboard/focus/modal states, multi-sheet workbook selection, and narrow-screen layout in a fictional-data browser environment.
+- [x] A41 — **Student Masterlist Import** (`/student-import`)
+  - **Resume Note:** Completed December 3, 2026 using an isolated fictional-data SQLite database. Chrome verified authenticated Registrar access and Cashier denial at `/403`, two-sheet XLSX worksheet choice and column suggestions, read-only preview counts, selected missing-student handling, confirmation details, successful apply, and 390px layout with document/body/main widths all 390px. Escape closed the dialog and returned focus to “Review and confirm import”; the automated import test now covers that behavior. SQLite verification confirmed the new student enrolled, the matched inactive student reactivated with name/LRN preserved and only grade/section changed, and the selected missing student inactive. PHP 8.4.28 focused StudentImportTest: 6 tests/46 assertions; full Laravel: 245 tests, 243 passed/2 skipped/2,336 assertions. Frontend: 314/314 tests and production build passed (existing >500 kB warning). No real student data or configured school database was used. The isolated fictional-data temp directory was removed after owner confirmation. The Registrar sidebar now labels the standalone route `Import`; `/students/import` redirects to it, and the Students page has no import shortcut. The MockDB prototype remains selection-only.
 
 ---
 

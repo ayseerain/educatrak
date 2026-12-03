@@ -453,14 +453,7 @@ export function StudentsPage({ user }: { user: AuthenticatedUser }) {
             ? "Search and filter student records."
             : "Search and filter student records."
         }
-        action={
-          can(user, "student.edit") ? (
-            <div className="flex flex-wrap gap-2">
-              {!isLiveCashierApiEnabled() && <Link className={secondaryLinkClass} to="/students/import">Import students</Link>}
-              <Link className={primaryLinkClass} to="/students/new">Add student</Link>
-            </div>
-          ) : undefined
-        }
+        action={can(user, "student.edit") ? <Link className={primaryLinkClass} to="/students/new">Add student</Link> : undefined}
       />
       <Card className="p-0">
         <div className="border-b border-border px-5 py-3">

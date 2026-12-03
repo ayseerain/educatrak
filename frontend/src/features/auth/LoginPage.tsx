@@ -111,7 +111,7 @@ export function LoginPage() {
         </clipPath>
       </svg>
       <section
-        className="grid w-full bg-white p-1.5 lg:grid-cols-[2fr_1fr]"
+        className="grid w-full min-w-0 bg-white p-1.5 lg:grid-cols-[minmax(0,3fr)_minmax(400px,2fr)]"
         aria-labelledby="login-title"
       >
         <div className="relative hidden overflow-hidden rounded-lg bg-brand-green-dark lg:block lg:[clip-path:url(#login-art-clip)]">
@@ -142,7 +142,7 @@ export function LoginPage() {
           </div>
         </div>
 
-        <div className="flex min-h-[590px] flex-col px-7 py-8 sm:px-12 lg:px-14 lg:py-10">
+        <div className="flex min-h-[590px] min-w-0 flex-col px-7 py-8 sm:px-12 lg:px-14 lg:py-10">
           <div className="flex flex-1 items-center justify-center">
             <div className="w-full max-w-[400px]">
               <div className="mb-12 text-center">

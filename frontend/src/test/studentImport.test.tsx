@@ -75,6 +75,7 @@ describe("StudentImportPage", () => {
     renderPage();
 
     expect(screen.getByRole("heading", { name: "Import Student List" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Back to students" })).not.toBeInTheDocument();
     expect(screen.getByLabelText("Choose CSV or XLSX student masterlist")).toBeInTheDocument();
     expect(screen.getByText(/Guardian details are not imported/)).toBeInTheDocument();
     expect(screen.queryByText("Student list import is available in the MockDB workspace only.")).not.toBeInTheDocument();
@@ -117,6 +118,10 @@ describe("StudentImportPage", () => {
     await user.click(screen.getByRole("checkbox", { name: "Mark Absent Sample inactive" }));
     await user.click(screen.getByRole("button", { name: "Review and confirm import" }));
     expect(screen.getByRole("dialog")).toHaveTextContent("Guardian links and all billing, payment, receipt, and financial history remain unchanged.");
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Review and confirm import" })).toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "Review and confirm import" }));
     await user.click(screen.getByRole("button", { name: "Confirm and apply" }));
     expect(await screen.findByText("Import completed")).toBeInTheDocument();
     expect(applyStudentImport).toHaveBeenCalledWith(expect.objectContaining({

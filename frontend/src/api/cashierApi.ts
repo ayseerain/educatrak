@@ -336,7 +336,7 @@ export interface StudentListItem {
   section: string | null;
   status: string;
   balanceCents?: number;
-  guardians?: { id: string; fullName: string; relationship: string; isPrimary: boolean; email: string | null; mobile: string | null; emailStatus: string }[];
+  guardians?: { id: string; fullName: string; relationship: string; isPrimary: boolean; email: string | null; mobile: string | null; emailStatus: string; smsReminderOptedIn?: boolean; smsReminderOptedInAt?: string | null }[];
 }
 
 export interface StudentRecordOptions {
@@ -356,6 +356,7 @@ export interface StudentRecordInput {
   guardianRelationship: string;
   guardianEmail: string;
   guardianMobile: string;
+  guardianSmsReminderOptedIn?: boolean;
   confirmSharedContactUpdate?: boolean;
 }
 
@@ -413,6 +414,7 @@ function toStudentPayload(input: StudentRecordInput) {
     guardian_relationship: input.guardianRelationship,
     guardian_email: input.guardianEmail,
     guardian_mobile: input.guardianMobile,
+    guardian_sms_reminder_opted_in: input.guardianSmsReminderOptedIn ?? false,
     confirm_shared_contact_update: input.confirmSharedContactUpdate || undefined,
   };
 }

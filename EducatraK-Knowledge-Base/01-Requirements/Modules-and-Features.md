@@ -2,7 +2,7 @@
 
 > **SRS v3.0 policy reconciliation — November 22, 2026.** The dated project-owner confirmation in `06-Decisions/2026-11-22-srs-v3-policy-confirmations.md` supersedes conflicting active module text for the listed student, finance, and role rules. **Backup-specific requirements in that record are superseded by the owner-approved Live API replacement recorded in the final decision entry of that file and specified in `04-Development/Backup-and-Recovery.md`.** MockDB backup support remains deferred.
 
-> **Student masterlist import — November 7, 2026.** Approved for the frontend MockDB workflow: Registrar-only `/students/import`, complete masterlist via CSV or XLSX, LRN matching, row-level blockers with warnings, valid rows may proceed, and no backend changes. See `06-Decisions/2026-11-07-student-masterlist-import.md` for approved field and status rules.
+> **Student masterlist import — November 7, 2026.** Approved for the frontend MockDB workflow: Registrar-only `/student-import`, complete masterlist via CSV or XLSX, LRN matching, row-level blockers with warnings, valid rows may proceed, and no backend changes. The previous `/students/import` UI path redirects to the standalone page. See `06-Decisions/2026-11-07-student-masterlist-import.md` for approved field and status rules.
 
 > **MockDB profile update — November 7, 2026.** In the frontend MockDB workflow, Registrar's `/students/:id` profile shows academic, personal, and guardian information without billing content. Personal fields are Registrar-only. Cashier and Accounting retain their existing financial profile behavior. Live API behavior is outside this change.
 
@@ -131,7 +131,7 @@ Registrar (`REG`) can view the same financial balance and guardian-contact conte
 | Flag missing or bounced email | Automatic badge on the student and guardian | system |
 | Delete guardian | **Not allowed** if they have notification history; unlink instead | - |
 
-**Routes:** `/students` and `/students/:id` (`student.view`; Registrar, Cashier, and Accounting); `/students/new`, `/students/:id/edit`, and `/students/import` (`student.edit`; Registrar only). Registrar receives `student.financial.view` and `guardianContact.view` on student pages only; those capabilities do not grant account or payment actions.
+**Routes:** `/students` and `/students/:id` (`student.view`; Registrar, Cashier, and Accounting); `/students/new` and `/students/:id/edit` (`student.edit`; Registrar only); `/student-import` (`student.edit`; standalone Registrar page). The previous `/students/import` UI path redirects to `/student-import`. Registrar receives `student.financial.view` and `guardianContact.view` on student pages only; those capabilities do not grant account or payment actions.
 
 ---
 ---
@@ -440,8 +440,9 @@ Clearance lookup, clearance rules, exam permits, and their routes and permission
 | Operation | What it does | Roles |
 |---|---|---|
 | Select accounts | Checkbox selection | CSH, ACC |
-| Review batch | Recipients, missing-email warnings, message preview, remaining daily send limit | CSH, ACC |
-| Confirm and send | Queues the emails; rows show "Reminder sent today" | CSH, ACC |
+| Review batch | Eligible email and explicitly opted-in SMS recipients, excluded-contact reasons, message preview, remaining daily recipient-message limit | CSH, ACC |
+| Confirm and send | Manually queues reminders through configured providers; maximum 50 recipient messages per Manila calendar day | CSH, ACC |
+| SMS eligibility | Requires a guardian's recorded explicit opt-in; changing the mobile number clears the opt-in until reconfirmed | CSH, ACC |
 | Automatic sending with no approval | **Not allowed** | - |
 
 **Route:** `/followup` (`followup.view`, send via `followup.send`). See also Flow F5, Section 23.

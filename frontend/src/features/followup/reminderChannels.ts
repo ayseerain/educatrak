@@ -15,7 +15,7 @@ export function channelsFromValue(value: string): ReminderChannel[] {
   return value.split(",") as ReminderChannel[];
 }
 
-type ReminderContact = { email?: string | null; mobile?: string | null; emailStatus?: string };
+type ReminderContact = { email?: string | null; mobile?: string | null; emailStatus?: string; smsReminderOptedIn?: boolean };
 
 /** A combined delivery choice accepts a guardian reachable by either chosen channel. */
 export function hasSelectedReminderContact(
@@ -24,7 +24,7 @@ export function hasSelectedReminderContact(
 ): boolean {
   return channels.some((channel) => channel === "email"
     ? Boolean(contact.email && (!contact.emailStatus || ["verified", "ok"].includes(contact.emailStatus)))
-    : Boolean(contact.mobile));
+    : Boolean(contact.mobile && contact.smsReminderOptedIn));
 }
 
 export function selectedReminderContacts(
@@ -33,7 +33,7 @@ export function selectedReminderContacts(
 ): string[] {
   return [
     ...(channels.includes("email") && contact.email && (!contact.emailStatus || ["verified", "ok"].includes(contact.emailStatus)) ? [contact.email] : []),
-    ...(channels.includes("sms") && contact.mobile ? [contact.mobile] : []),
+    ...(channels.includes("sms") && contact.mobile && contact.smsReminderOptedIn ? [contact.mobile] : []),
   ];
 }
 

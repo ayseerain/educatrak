@@ -19,7 +19,17 @@ class Guardian extends Model
         'email',
         'email_status',
         'mobile',
+        'sms_reminder_opted_in',
+        'sms_reminder_opted_in_at',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'sms_reminder_opted_in' => 'boolean',
+            'sms_reminder_opted_in_at' => 'datetime',
+        ];
+    }
 
     public function students(): BelongsToMany
     {

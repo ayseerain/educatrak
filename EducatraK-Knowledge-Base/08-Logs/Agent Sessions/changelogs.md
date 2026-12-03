@@ -25,6 +25,33 @@
 
 ## Entries
 
+### Thursday, December 03, 2026 — 21:55:14 +08:00 | Log stale README status
+
+- **Agent:** Codex
+- **Summary:** Added an open documentation issue for the root README's inaccurate pre-scaffold status, discovered while identifying the actual app run commands for the demo.
+- **Files:** `EducatraK-Knowledge-Base/08-Logs/Agent Sessions/Issues-and-TODOs.md`; this changelog.
+- **Validation:** Compared `README.md` claims with current frontend/backend entry points and `frontend/package.json` scripts. No README edit or app test was performed.
+- **Commit/PR:** Not available.
+- **Follow-ups:** Refresh root README implementation status and run guidance in a documentation-scoped task.
+
+### Thursday, December 03, 2026 — 21:42:21 +08:00 | Verify production MockDB build mode
+
+- **Agent:** Codex
+- **Summary:** Rebuilt with process-local `VITE_DATA_SOURCE=mock` and `VITE_USE_LIVE_API=false` to match the user's approved production-with-MockDB mode. The production preview now shows the Sign in form and makes no API requests. Marked the temporary verification gap resolved; no application code or database was changed.
+- **Files:** `EducatraK-Knowledge-Base/08-Logs/Agent Sessions/Issues-and-TODOs.md`; this changelog.
+- **Validation:** `npm run build` passed. Playwright inspected `/login`; the Sign in heading, Username/Password/Remember me controls, and Sign in button were present, with no `/api` requests. No tests or recording were run.
+- **Commit/PR:** Not available.
+- **Follow-ups:** Continue the approved demo planning; verify protected flows only with user-provided demo accounts.
+
+### Thursday, December 03, 2026 — 21:39:45 +08:00 | Record demo preflight blocker
+
+- **Agent:** Codex
+- **Summary:** Logged the unresolved production-build MockDB verification gap after the selected local production build displayed an authentication error. No application code or database was changed.
+- **Files:** `EducatraK-Knowledge-Base/08-Logs/Agent Sessions/Issues-and-TODOs.md`; this changelog.
+- **Validation:** `frontend/npm run build` passed with Vite's >500 kB chunk warning. Playwright inspected the production preview at `/login` and observed `GET /api/auth/me` return HTTP 500 with the generic retry screen. Tests and recording were not run.
+- **Commit/PR:** Not available.
+- **Follow-ups:** Await owner decision on a process-local MockDB build setting or explicit “fix it” authorization if root-cause changes are needed; resume the demo only after production MockDB login works.
+
 ### Saturday, November 21, 2026 Ã¢â‚¬â€ 16:51:29 +08:00 | Restore first-party Sanctum session configuration
 
 - **Agent:** Codex
@@ -3851,3 +3878,134 @@ Validation update: Sunday, October 25, 2026 Ã¢â‚¬â€ 14:42:56 Asia/Man
 - **Follow-up:** Backend feature tests were not run; no live database was changed. No commit or PR was created.
 
 - **Validation follow-up — Thursday, December 03, 2026 — 18:18:54 Asia/Manila:** Updated frontend and backend student-form coverage for the shared section response and cross-grade assignment. Tests were not run.
+
+### Thursday, December 03, 2026 — 18:26:37 Asia/Manila | Clear student records from the live database
+
+- **Agent:** Codex
+- **Summary:** On the user's instruction to remove student data while retaining user accounts, deleted all 5 students and their linked records from `127.0.0.1:3306/educatrak`: 5 guardians and relationship rows, 5 billing accounts, 10 account items, 25 installments, 5 payments, 6 payment allocations, 5 receipts, 3 void requests, 5 notification logs, 5 payment idempotency keys, and 25 student/guardian/billing/payment audit entries. No adjustments or clearance records existed. Preserved all 7 user accounts and school-wide reference/configuration data. The import-batch table was already empty.
+- **Validation:** Confirmed the exact database target and preflight table counts. A successful backup archive's stored size and SHA-256 matched its database metadata before deletion; restore verification was not performed. The deletion ran in one transaction. Post-commit checks confirmed all 14 student-linked record tables empty and all 7 user rows byte-for-byte unchanged by row serialization hash.
+- **Follow-up:** None requested. The existing backup archive has not been restore-tested.
+### Thursday, December 03, 2026 — 18:39:12 +08:00 | Complete student import runtime and browser acceptance
+
+- **Agent:** Codex
+- **Summary:** Set PHP 8.4.28 as the first PHP resolved in this account's PowerShell and Command Prompt sessions using the account PowerShell profile and HKCU Command Processor AutoRun; machine-wide PATH was not changed. Ran focused/full Laravel suites on PHP 8.4.28. Completed authenticated fictional-data Chrome acceptance for /students/import against a dedicated temporary SQLite database and a two-sheet XLSX. Verified Registrar import, Cashier denial, preview, confirmation, apply, and 390px no-overflow. Browser review found Escape closed the confirmation modal without returning focus to its opener; added Radix close-focus restoration and regression coverage. Updated B41/A41 notes and resolved the supported-PHP tracker item.
+- **Files:** frontend/src/features/students/StudentImportPage.tsx; frontend/src/test/studentImport.test.tsx; EducatraK-Knowledge-Base/07-AI-Agents/Frontend-Build-and-Audit-Manual.md; EducatraK-Knowledge-Base/08-Logs/Agent Sessions/Issues-and-TODOs.md; this changelog. Account PHP defaults are outside the repository.
+- **Validation:** PHP 8.4.28 focused StudentImportTest: 6 tests/46 assertions; full Laravel suite: 245 tests, 243 passed, 2 skipped, 2,336 assertions. Focused frontend import tests: 8/8; full frontend: 314/314 across 46 files; npm run build passed with the existing >500 kB chunk warning. Browser confirmed one new Enrolled student; one matched Inactive student reactivated with name/LRN preserved and only grade/section changed; one selected missing student marked Inactive; Cashier redirected to /403; Escape restored focus; document/body/main widths were 390px at a 390px viewport. git diff --check passed. No configured school database or real student data was used.
+- **Follow-up:** The isolated fictional-data directory %TEMP%/educatrak-student-import-acceptance-20261203 remains because automatic review rejected recursive removal; it is recorded in Issues-and-TODOs. Existing unrelated workspace modifications to backend/database/seeders/DemoDataSeeder.php, frontend/src/api/mock/mock-db.json, and frontend/src/features/operations/LiveFinanceSettingsPage.tsx were preserved. No commit or PR was created.
+**Thursday, December 03, 2026 — 18:46:04 Asia/Manila**
+- **Agent:** Codex
+- **Summary:** Replaced all MockDB section lists from Kinder through Grade 12 with exactly `Section A`, `Section B`, and `Section C`, and updated fictional student examples to use those names. Updated `DemoDataSeeder` to ensure those three sections per canonical grade, assign its demo students to the new sections, and archive obsolete unassigned sections while retaining any section still assigned to a student.
+- **Validation:** Not run. No tests or build were run. The live `educatrak` database was inspected read-only and has five active, currently unassigned sections; it was not modified because its application audit workflow was not used.
+- **Follow-up:** The live database's existing sections remain unchanged until an audited application operation is performed. Running `DemoDataSeeder` against that database is not appropriate because it also seeds fictional students and billing data.
+
+### Thursday, December 03, 2026 — 18:51:27 +08:00 | Remove fictional student-import browser acceptance artifacts
+
+- **Agent:** Codex
+- **Summary:** The owner deleted the exact temporary student-import acceptance folder after clarification that the whole folder should be removed. Verified that C:/Users/ibasc/AppData/Local/Temp/educatrak-student-import-acceptance-20261203 no longer exists.
+- **Files:** EducatraK-Knowledge-Base/08-Logs/Agent Sessions/Issues-and-TODOs.md; this changelog.
+- **Validation:** PowerShell Test-Path returned False for the exact folder. The isolated servers and Chrome processes had already been stopped.
+- **Follow-up:** None. No commit or PR was created.
+
+**Thursday, December 03, 2026 — 18:54:08 Asia/Manila**
+- **Agent:** Codex
+- **Summary:** Replaced the live `educatrak` database section catalogue under the owner's explicit instruction. Removed five existing section rows and created exactly Section A, Section B, and Section C for each of the 13 canonical grades (39 rows). The change ran in one transaction and wrote one audit event for each removal and creation (44 total). The prior read-only check found zero students assigned to any old section; the transaction repeated that guard before mutation.
+- **Validation:** Post-write read-only verification confirmed the live database contains exactly 39 section rows, the three requested names under each canonical grade, zero student assignments, and 44 matching audit events. No application tests/build were run.
+- **Follow-up:** None.
+
+### Thursday, December 03, 2026 — 18:56:16 +08:00 | Add Registrar navigation to student masterlist import
+
+- **Agent:** Codex
+- **Summary:** Added a Registrar-only, Live API-only Import Student List sidebar item linking to /students/import. The item uses the existing student.edit capability and nested navigation styling; the Students link is not simultaneously active on the import route. Corrected the A41 resume note to record the navigation link and owner-confirmed cleanup.
+- **Files:** frontend/src/components/layout/Sidebar.tsx; EducatraK-Knowledge-Base/07-AI-Agents/Frontend-Build-and-Audit-Manual.md; this changelog.
+- **Validation:** Reviewed the route, capability map, sidebar visibility filter, and diff. git diff --check passed. Tests and build were not run.
+- **Follow-up:** None. No commit or PR was created.
+
+### Thursday, December 03, 2026 — 18:56:42 +08:00 | Allow first fee setup for every grade
+- **Agent:** Codex
+- **Summary:** Added an Accounting action to configure grades with no fee schedule. The first-item API creates the selected active grade's fee schedule for the single current school year and its first fee item in one transaction, preserving fee audit and account synchronization behavior. Existing schedules, `All grades`, and read-only access continue through their established paths. Resolved the tracker item for fee-schedule provisioning.
+- **Files:** `frontend/src/features/operations/LiveFinanceSettingsPage.tsx`; `frontend/src/api/financeSettingsApi.ts`; `frontend/src/test/liveFinanceSettings.test.tsx`; `backend/routes/api.php`; `backend/app/Http/Controllers/Api/FinanceSettingsController.php`; `backend/tests/Feature/FinanceSettingsMutationTest.php`; `EducatraK-Knowledge-Base/02-Architecture/Backend-API-Contract.md`; `EducatraK-Knowledge-Base/07-AI-Agents/Frontend-Build-and-Audit-Manual.md`; `EducatraK-Knowledge-Base/08-Logs/Agent Sessions/Issues-and-TODOs.md`; this changelog.
+- **Validation:** Focused frontend test passed (7/7); focused backend `FinanceSettingsMutationTest` passed (7 tests/90 assertions); PHP syntax and Pint checks passed; production build passed with the repository's existing >500 kB chunk warning; `git diff --check` passed. No browser session or live database mutation was performed.
+- **Follow-up:** None identified. No commit or PR was created.
+
+### Thursday, December 03, 2026 — 19:24:40 +08:00 | Apply all-grade fees to grades without schedules
+- **Agent:** Codex
+- **Summary:** Fixed bulk fee creation/revision so “All grades” includes every active grade in the selected school year. When a grade has no active schedule, the backend creates a default `{grade} fees` schedule within the existing transaction before adding/revising the fee item. Expanded the regression test to verify all active grades receive the item and duplicate-name rejection leaves no partial writes.
+- **Files:** `backend/app/Http/Controllers/Api/FinanceSettingsController.php`; `backend/tests/Feature/FinanceSettingsMutationTest.php`; `EducatraK-Knowledge-Base/08-Logs/Agent Sessions/Issues-and-TODOs.md`; this changelog.
+- **Validation:** `php artisan test --filter='FinanceSettingsMutationTest'` passed (7 tests/92 assertions); `npm test -- --run src/test/liveFinanceSettings.test.tsx` passed (7 tests); `git diff --check` passed. No live database was changed.
+- **Follow-up:** None identified. No commit or PR was created.
+
+### Thursday, December 03, 2026 — 20:20:50 Asia/Manila | Keep wide notification tables inside the viewport
+- **Agent:** Codex
+- **Summary:** Added `min-w-0` to the application shell's main flex child so wide follow-up and notification content can scroll within the page instead of expanding the viewport. Reminder sending remains gated by the existing unapproved delivery-policy switch; no provider or delivery settings were changed.
+- **Files:** `frontend/src/components/layout/Shell.tsx`; this changelog.
+- **Validation:** `npm run build` passed (existing >500 kB chunk warning); `git diff --check` passed. Tests were not run. No live database or provider was accessed.
+- **Follow-up:** Actual reminder delivery and retry remain unavailable until delivery policies and provider configuration are approved and verified. No commit or PR was created.
+### Thursday, December 03, 2026 — 20:25:34 Asia/Manila | Filter student sections by selected grade
+- **Agent:** Codex
+- **Summary:** The live Add/Edit Student form now sources section choices from the selected grade's assigned sections and disables the section selector when the grade has no sections. Changing grade continues to clear the previous section; edit prefill resolves the saved section under the student's grade.
+- **Files:** `frontend/src/features/students/StudentFormPage.tsx`; this changelog.
+- **Validation:** `git diff --check` passed. Tests and build were not run.
+- **Follow-up:** None identified. No commit or PR was created.
+
+
+### Thursday, December 03, 2026 ? 20:29:02 Asia/Manila | Center the new account page content
+- **Agent:** Codex
+- **Summary:** Wrapped the live New account page header, loading/error states, and wizard in the same centered `max-w-5xl` column as its form, aligning the whole page to the center like Backup settings.
+- **Files:** `frontend/src/features/billing/LiveAccountWizardPage.tsx`; this changelog.
+- **Validation:** `npm run build` passed; Vite reported the existing large-chunk warning. Tests were not run. No browser visual check was performed.
+- **Follow-up:** None identified. No commit or PR was created.
+
+
+### Thursday, December 03, 2026 — 21:05:27 Asia/Manila | Restore policy-gated reminder sending
+- **Agent:** Codex
+- **Summary:** Implemented manually confirmed email/SMS reminder batches, configured-provider gating, explicit guardian SMS opt-in with mobile-change revocation and audit, failed-only retry checks, queued delivery confirmation behavior, and a server-enforced limit of 50 recipient messages per Manila day. Added migrations for guardian consent, per-day usage, and guardian-linked notification records; updated follow-up review UI and policy/API requirements.
+- **Files:** `backend/app/Support/ReminderDeliveryPolicy.php`; reminder/student controllers, request, job, models, config, migrations and feature tests; follow-up/student/log frontend pages, APIs and tests; reminder requirement, decision, API contract, issue tracker; this changelog.
+- **Validation:** Laravel focused tests passed (25 tests, 173 assertions); Pint passed; focused follow-up and notification-log frontend tests passed (8 tests); production frontend build passed with the existing large-chunk warning; `git diff --check` passed. The live-students suite has two failing assertions expecting section labels that are absent from the current options menu.
+- **Follow-up:** Apply migrations in the intended deployment, configure an approved outbound mailer and Twilio, assign/run the queue worker, then verify delivery and callback behavior in a provider sandbox. No live send, deployment database migration, or browser-authenticated review was performed.
+
+### Thursday, December 03, 2026 — 23:46:48 +08:00 | Keep the login form visible at display scaling
+- **Agent:** Codex
+- **Summary:** Adjusted the login page desktop grid to preserve enough width for the sign-in form and keep the content inside the viewport. This addresses the owner-provided 1920×1080 screenshot where the fields were clipped at the right edge.
+- **Files:** `frontend/src/features/auth/LoginPage.tsx`; `EducatraK-Knowledge-Base/08-Logs/Agent Sessions/Issues-and-TODOs.md`; this changelog.
+- **Validation:** `npm run build` passed with process-only `VITE_DATA_SOURCE=mock` and `VITE_USE_LIVE_API=false`. Playwright verified the full login form and footer in a 1920×1080 screenshot (1536×864 CSS viewport at device scale 1.25); viewport widths matched document widths at 1536×864, 1280×720, and 1024×768. `git diff --check` passed. Tests were not run.
+- **Follow-up:** None for the clipping issue. Demo flow preparation remains in progress. No commit or PR was created.
+### Friday, December 04, 2026 — 00:24:33 +08:00 | Pause live demo after database target mismatch
+- **Agent:** Codex
+- **Summary:** Switched the demo environment to live Laravel with an approved isolated SQLite target, ran migrations and the demo seeder, and bootstrapped a Super Admin through the interactive command. The UI setup runner reported seven Registrar student-create flows complete, but the approved SQLite file still contains only its original 3 students. A MySQL listener is now present on port 3306. Stopped the task-owned Laravel and Vite processes and paused further data changes.
+- **Files:** `EducatraK-Knowledge-Base/08-Logs/Agent Sessions/Issues-and-TODOs.md`; this changelog. External state: `C:\Users\ibasc\Videos\EducatraK-Demo\educatrak-demo.sqlite` and `demo-data.json`.
+- **Validation:** Isolated SQLite migrations and `DemoDataSeeder` completed. Live frontend and `/up` returned 200; unauthenticated `/api/auth/me` returned 401 JSON. Direct SQLite verification showed 3 students, 0 of the 7 approved LRNs, and 6 role values. No MySQL inspection, database cleanup, tests, or recording was performed.
+- **Follow-up:** The project/database owner must verify the destination of the seven attempted writes before any reset, cleanup, or further recording setup. No commit or PR was created.
+### Friday, December 04, 2026 — 00:30:45 Asia/Manila | Apply pending guardian SMS consent migration
+- **Agent:** Codex
+- **Summary:** The local MySQL `educatrak` database was missing `guardians.sms_reminder_opted_in` and `sms_reminder_opted_in_at`, while the application already expected these fields on guardian creation and reads. Applied the existing guardian consent migration, resolving the SQL unknown-column errors shown in the user's screenshots.
+- **Files:** This changelog. External state: local MySQL `127.0.0.1:3306/educatrak` schema.
+- **Validation:** `php artisan migrate --path=database/migrations/2026_12_03_203847_add_sms_reminder_consent_to_guardians_table.php --force` completed successfully; `php artisan migrate:status --path=database/migrations/2026_12_03_203847_add_sms_reminder_consent_to_guardians_table.php` reports Ran (batch 5). No tests were run.
+- **Follow-up:** None identified. No commit or PR was created.
+### Friday, December 04, 2026 — 00:37:12 +08:00 | Trace live demo database target mismatch
+- **Agent:** Codex
+- **Summary:** Traced the live server mismatch to Laravel `ServeCommand`: when `.env` exists, its child server process receives only an environment allowlist, which omits `DB_CONNECTION` and `DB_DATABASE`. The request server therefore used its configured MySQL connection instead of the approved SQLite override. The owner confirmed the MySQL target is a dedicated demo database and checked the records; the result is pending.
+- **Files:** `EducatraK-Knowledge-Base/08-Logs/Agent Sessions/Issues-and-TODOs.md`; this changelog.
+- **Validation:** Reviewed the installed Laravel `ServeCommand` implementation and its environment allowlist. No `.env` file or MySQL data was inspected. Laravel/Vite remain stopped; no further database request or cleanup occurred.
+- **Follow-up:** Await the result for the seven approved LRNs before restarting a backend or changing either database.
+### Friday, December 04, 2026 — 00:40:05 +08:00 | Check approved records in the confirmed MySQL demo target
+- **Agent:** Codex
+- **Summary:** After the owner confirmed the MySQL target is a dedicated demo database, ran one read-only parameterized query for the seven approved LRNs through the Laravel configured MySQL connection. The query found 0 of the 7 rows and 2 total students. Laravel and Vite remain stopped. The request server may have used another connection because `artisan serve` filtered the SQLite environment overrides; that connection was not inspected.
+- **Files:** `EducatraK-Knowledge-Base/08-Logs/Agent Sessions/Issues-and-TODOs.md`; this changelog. External helper: `C:\Users\ibasc\Videos\EducatraK-Demo\verify-configured-demo-db.php`.
+- **Validation:** Read-only MySQL result: driver `mysql`, approved rows 0, distinct LRNs 0, total students 2. No `.env` file was opened or printed. No unknown database was queried, and no data was changed or removed.
+- **Follow-up:** Wait for the project/database owner to confirm the exact connection the previous Laravel request server used before resuming student creation.
+### Friday, December 04, 2026 — 00:45:53 +08:00 | Apply reminder daily usage migration
+- **Agent:** Codex
+- **Summary:** Applied the existing reminder daily usage migration to the local `educatrak` database after the Notifications follow-up endpoint failed because `reminder_daily_usage` was missing.
+- **Files:** `EducatraK-Knowledge-Base/08-Logs/Agent Sessions/changelogs.md`. External state: local MySQL `127.0.0.1:3306/educatrak` schema.
+- **Validation:** `php artisan migrate --path=database/migrations/2026_12_03_203848_create_reminder_daily_usage_table.php --force` completed; `php artisan migrate:status --path=database/migrations/2026_12_03_203848_create_reminder_daily_usage_table.php` reports `[6] Ran`. No application tests or live notification sends were performed.
+- **Follow-up:** None identified. No commit or PR was created.
+
+### Friday, December 04, 2026 — 01:12:42 Asia/Manila | Clear student data from the live workflow database
+- **Agent:** Codex
+- **Summary:** At the owner's direction, removed all 3 student records and their linked guardian links/orphaned guardians, billing accounts and items, adjustments, installments, payments, receipts, allocations, void requests, clearance records, notification logs, and audit entries for those student-linked entities from the active Laravel MySQL database `educatrak` on localhost. No user accounts, school-year/grade/section configuration, fee schedules/items, or payment plans were deleted.
+- **Files:** This changelog. External state: local MySQL database `educatrak`.
+- **Validation:** The deletion ran in one database transaction with before/after assertions for preserved data categories. Post-write counts are zero for students and all student-linked operational tables listed above. Counts remained unchanged: 7 users, 2 school years, 13 grade levels, 39 sections, 13 fee schedules, 13 fee items, and 2 payment plans. No automated tests were run.
+- **Follow-up:** The separate issue about locating the destination of the seven prior live submission attempts remains open; this cleanup does not establish where those prior attempts went. No commit or PR was created.
+
+#### Follow-up — Friday, December 04, 2026 — 01:14:14 Asia/Manila
+The first post-delete review found two payment idempotency rows still held cached responses. Deleted both rows in a transaction; verified zero remain and the user count stayed at 7. Final read-only checks confirmed zero students, guardians, accounts, payments, receipts, and idempotency keys, while all previously listed configuration and fee-plan counts remain unchanged. No automated tests were run.

@@ -103,5 +103,6 @@ The backend is authoritative; the mock adapter (Section 28) implements the same 
 19. **Separation of duties:** the user who records a payment cannot approve its void (Section 6.2, rule 3).
 20. **Fee and plan edits apply to new accounts only;** existing accounts keep the terms they were created under (Section 17, M9.1–M9.2).
 21. **Admin safety:** an admin cannot deactivate themselves or the last active admin (Section 9, M1.3).
+22. **Reminder sending:** reminders require a staff-confirmed batch and configured outbound providers. SMS is sent only to guardians with explicit recorded opt-in; changing the mobile number clears that consent until confirmed again. Limit sending to 50 recipient messages per Manila calendar day. Retry only failed attempts, and keep uncertain provider responses queued to avoid duplicates.
 
 ---

@@ -89,9 +89,15 @@ class FollowUpTest extends TestCase
         }
     }
 
-    public function test_reminder_sending_and_retry_are_unavailable_until_delivery_policy_is_approved(): void
+    public function test_reminder_sending_and_retry_are_unavailable_when_no_outbound_provider_is_configured(): void
     {
-        config(['services.reminders.enabled' => false]);
+        config([
+            'mail.default' => 'log',
+            'services.twilio.account_sid' => '',
+            'services.twilio.auth_token' => '',
+            'services.twilio.messaging_service_sid' => '',
+            'services.twilio.from' => '',
+        ]);
         $cashier = User::factory()->create(['role' => UserRole::Cashier]);
         $student = Student::query()->create(['lrn' => '000000007004', 'full_name' => 'Quinn Sample Student', 'status' => 'enrolled']);
         $notification = NotificationLog::query()->create([
@@ -105,9 +111,9 @@ class FollowUpTest extends TestCase
         ]);
 
         $this->actingAs($cashier)->postJson('/api/follow-up/reminders', [])->assertStatus(503)
-            ->assertJsonPath('message', 'Reminder delivery is unavailable until its provider and delivery policies are approved.');
+            ->assertJsonPath('message', 'Reminder delivery is disabled or no outbound provider is configured.');
         $this->actingAs($cashier)->postJson("/api/notifications/{$notification->id}/retry")->assertStatus(503)
-            ->assertJsonPath('message', 'Reminder retry is unavailable until its provider and delivery policies are approved.');
+            ->assertJsonPath('message', 'This reminder channel is disabled or no outbound provider is configured.');
 
         $this->assertDatabaseCount('notification_logs', 1);
         $this->assertDatabaseHas('notification_logs', [
@@ -121,15 +127,14 @@ class FollowUpTest extends TestCase
 
     public function test_cashier_can_queue_idempotent_email_and_twilio_reminders_and_delivery_callback_confirms_sms(): void
     {
-        config(['services.reminders.enabled' => true]);
+        $this->configureReminderProviders();
         $cashier = User::factory()->create(['role' => UserRole::Cashier]);
         $year = SchoolYear::query()->forceCreate(['label' => 'SY 2026-2027', 'starts_on' => '2026-06-01', 'ends_on' => '2027-05-31', 'is_current' => true]);
         $student = Student::query()->create(['lrn' => '000000007002', 'full_name' => 'Morgan Sample', 'status' => 'enrolled']);
         $account = $this->createAccount($student, $year, $cashier);
         $installment = Installment::query()->create(['billing_account_id' => $account->id, 'label' => 'October installment', 'sequence' => 1, 'due_date' => '2026-10-20', 'amount_cents' => 10_000, 'paid_cents' => 0, 'status' => 'overdue']);
-        $guardian = Guardian::query()->forceCreate(['full_name' => 'Casey Sample Guardian', 'relationship' => 'Guardian', 'email' => 'guardian@example.test', 'email_status' => 'verified', 'mobile' => '+639990000000']);
+        $guardian = Guardian::query()->forceCreate(['full_name' => 'Casey Sample Guardian', 'relationship' => 'Guardian', 'email' => 'guardian@example.test', 'email_status' => 'verified', 'mobile' => '+639990000000', 'sms_reminder_opted_in' => true, 'sms_reminder_opted_in_at' => now()]);
         $student->guardians()->attach($guardian->id, ['is_primary' => true]);
-        config(['mail.default' => 'array', 'services.twilio.account_sid' => 'AC00000000000000000000000000000000', 'services.twilio.auth_token' => 'test-token', 'services.twilio.messaging_service_sid' => 'MG00000000000000000000000000000000']);
         Http::fake(['api.twilio.com/*' => Http::response(['sid' => 'SM00000000000000000000000000000000', 'status' => 'queued'], 201)]);
         Queue::fake();
         $payload = ['idempotency_key' => '3f2c1f5c-38f4-4f50-95f2-9bb676271b04', 'installment_ids' => [$installment->id], 'channels' => ['email', 'sms']];
@@ -175,6 +180,59 @@ class FollowUpTest extends TestCase
         $this->post('/api/webhooks/twilio/messages/'.$log->id, ['MessageSid' => 'SM-invalid', 'MessageStatus' => 'delivered'], ['X-Twilio-Signature' => 'invalid'])->assertForbidden();
     }
 
+    public function test_sms_without_explicit_guardian_opt_in_is_not_queued_or_counted_toward_the_limit(): void
+    {
+        $this->configureReminderProviders();
+        $cashier = User::factory()->create(['role' => UserRole::Cashier]);
+        $year = SchoolYear::query()->forceCreate(['label' => 'SY 2026-2027', 'starts_on' => '2026-06-01', 'ends_on' => '2027-05-31', 'is_current' => true]);
+        $student = Student::query()->create(['lrn' => '000000007005', 'full_name' => 'Jordan Sample', 'status' => 'enrolled']);
+        $account = $this->createAccount($student, $year, $cashier);
+        $installment = Installment::query()->create(['billing_account_id' => $account->id, 'label' => 'October installment', 'sequence' => 1, 'due_date' => '2026-10-20', 'amount_cents' => 10_000, 'paid_cents' => 0, 'status' => 'overdue']);
+        $guardian = Guardian::query()->forceCreate(['full_name' => 'Taylor Sample Guardian', 'relationship' => 'Guardian', 'mobile' => '+639990000001', 'sms_reminder_opted_in' => false]);
+        $student->guardians()->attach($guardian->id, ['is_primary' => true]);
+        Queue::fake();
+
+        $this->actingAs($cashier)->postJson('/api/follow-up/reminders', [
+            'idempotency_key' => '903c3812-0718-487a-8c44-802c0157d83c',
+            'installment_ids' => [$installment->id],
+            'channels' => ['sms'],
+        ])->assertStatus(202)
+            ->assertJsonPath('summary.notSent', 1)
+            ->assertJsonPath('data.0.failureReason', 'Guardian has not opted in to SMS billing reminders.')
+            ->assertJsonPath('recipientsRemainingToday', 50);
+
+        Queue::assertNothingPushed();
+        $this->assertDatabaseHas('notification_logs', ['guardian_id' => $guardian->id, 'channel' => 'sms', 'guardian_mobile' => null, 'status' => 'not_sent']);
+        $this->assertDatabaseHas('reminder_daily_usage', ['business_date' => '2026-10-24', 'recipient_count' => 0]);
+    }
+
+    public function test_daily_reminder_limit_rejects_the_whole_batch_without_partial_logs_or_jobs(): void
+    {
+        $this->configureReminderProviders();
+        config(['services.reminders.daily_recipient_limit' => 1]);
+        $cashier = User::factory()->create(['role' => UserRole::Cashier]);
+        $year = SchoolYear::query()->forceCreate(['label' => 'SY 2026-2027', 'starts_on' => '2026-06-01', 'ends_on' => '2027-05-31', 'is_current' => true]);
+        $student = Student::query()->create(['lrn' => '000000007006', 'full_name' => 'Riley Sample', 'status' => 'enrolled']);
+        $account = $this->createAccount($student, $year, $cashier);
+        $installment = Installment::query()->create(['billing_account_id' => $account->id, 'label' => 'October installment', 'sequence' => 1, 'due_date' => '2026-10-20', 'amount_cents' => 10_000, 'paid_cents' => 0, 'status' => 'overdue']);
+        foreach (['guardian.one@example.test', 'guardian.two@example.test'] as $index => $email) {
+            $guardian = Guardian::query()->forceCreate(['full_name' => 'Sample Guardian '.$index, 'relationship' => 'Guardian', 'email' => $email, 'email_status' => 'verified']);
+            $student->guardians()->attach($guardian->id, ['is_primary' => $index === 0]);
+        }
+        Queue::fake();
+
+        $this->actingAs($cashier)->postJson('/api/follow-up/reminders', [
+            'idempotency_key' => 'd4a2998e-1953-4604-ae47-b1556a9c708c',
+            'installment_ids' => [$installment->id],
+            'channels' => ['email'],
+        ])->assertStatus(429)->assertJsonPath('message', 'This batch exceeds the remaining daily reminder limit. Review the updated limit and try again tomorrow.');
+
+        Queue::assertNothingPushed();
+        $this->assertDatabaseCount('notification_logs', 0);
+        $this->assertDatabaseCount('audit_entries', 0);
+        $this->assertDatabaseMissing('reminder_daily_usage', ['business_date' => '2026-10-24']);
+    }
+
     private function createAccount(Student $student, SchoolYear $year, User $cashier): BillingAccount
     {
         return BillingAccount::query()->create([
@@ -185,6 +243,19 @@ class FollowUpTest extends TestCase
             'total_paid_cents' => 2_500,
             'balance_cents' => 20_500,
             'created_by' => $cashier->id,
+        ]);
+    }
+
+    private function configureReminderProviders(): void
+    {
+        config([
+            'mail.default' => 'smtp',
+            'mail.mailers.smtp.transport' => 'smtp',
+            'mail.mailers.smtp.host' => 'mail.example.test',
+            'mail.from.address' => 'billing@mca.example.test',
+            'services.twilio.account_sid' => 'AC00000000000000000000000000000000',
+            'services.twilio.auth_token' => 'test-token',
+            'services.twilio.messaging_service_sid' => 'MG00000000000000000000000000000000',
         ]);
     }
 }

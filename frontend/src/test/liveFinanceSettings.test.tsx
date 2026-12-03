@@ -59,6 +59,12 @@ describe("live finance settings", () => {
         items: [{ id: "fee-1", name: "Tuition (sample)", category: "tuition", amountCents: 250000, required: true, active: true, version: 1 }],
       }] }),
     });
+    fetchMock.mockImplementation((url: string) => Promise.resolve(url === "/api/settings/grade-levels?section_view=active"
+      ? { ok: true, status: 200, json: async () => ({ data: [{ id: "grade-4", name: "Grade 4", sortOrder: 4, active: true, sections: [] }] }) }
+      : { ok: true, status: 200, json: async () => ({ data: [{
+        id: "schedule-1", schoolYear: "SY sample-current", gradeLevel: "Grade 4", name: "Grade 4 sample schedule", active: true,
+        items: [{ id: "fee-1", name: "Tuition (sample)", category: "tuition", amountCents: 250000, required: true, active: true, version: 1 }],
+      }] }) }));
     vi.stubGlobal("fetch", fetchMock);
     renderSettings("fees");
 
@@ -72,6 +78,30 @@ describe("live finance settings", () => {
     expect(fetchMock).toHaveBeenCalledWith("/api/settings/finance/fees", expect.objectContaining({ credentials: "include" }));
   });
 
+  it("lets Accounting add the first fee item for a grade without a schedule", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn().mockImplementation(async (url: string, options?: RequestInit) => {
+      if (url === "/api/settings/finance/fees") return { ok: true, status: 200, json: async () => ({ data: [] }) };
+      if (url === "/api/settings/grade-levels?section_view=active") return { ok: true, status: 200, json: async () => ({ data: [{ id: "grade-6", name: "Grade 6", sortOrder: 6, active: true, sections: [] }] }) };
+      if (url === "/api/settings/finance/grades/grade-6/fee-items" && options?.method === "POST") return { ok: true, status: 201, json: async () => ({ data: { id: "fee-first" } }) };
+      if (url === "/sanctum/csrf-cookie") return { ok: true, status: 204, json: async () => ({}) };
+      throw new Error(`Unexpected request: ${url}`);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderSettings("fees", true);
+
+    expect(await screen.findByText("No fee schedule is configured for the current school year.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Add fee item" }));
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Tuition (sample)" } });
+    fireEvent.change(screen.getByLabelText("Amount (PHP)"), { target: { value: "1250" } });
+    await user.click(screen.getByRole("button", { name: "Add fee item" }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/settings/finance/grades/grade-6/fee-items", expect.objectContaining({
+      method: "POST",
+      body: JSON.stringify({ name: "Tuition (sample)", category: "tuition", amount_cents: 125000, required: true, apply_to_all: false }),
+    })));
+  });
+
   it("lets Accounting add a fee item to one grade or all grades", async () => {
     const fetchMock = vi.fn().mockImplementation(async (url: string, options?: RequestInit) => {
       if (url === "/api/settings/finance/fees") {
@@ -79,6 +109,7 @@ describe("live finance settings", () => {
           id: "schedule-1", schoolYear: "SY sample-current", gradeLevel: "Grade 4", name: "Grade 4 sample schedule", active: true, items: [],
         }] }) };
       }
+      if (url === "/api/settings/grade-levels?section_view=active") return { ok: true, status: 200, json: async () => ({ data: [{ id: "grade-4", name: "Grade 4", sortOrder: 4, active: true, sections: [] }] }) };
       if (url === "/api/settings/finance/fees/schedule-1/items" && options?.method === "POST") {
         return { ok: true, status: 201, json: async () => ({ data: { id: "fee-2" } }) };
       }
@@ -104,6 +135,7 @@ describe("live finance settings", () => {
     const user = userEvent.setup();
     const fetchMock = vi.fn().mockImplementation(async (url: string, options?: RequestInit) => {
       if (url === "/api/settings/finance/fees") return { ok: true, status: 200, json: async () => ({ data: [{ id: "schedule-1", schoolYear: "SY sample-current", gradeLevel: "Grade 4", name: "Grade 4 sample schedule", active: true, items: [] }] }) };
+      if (url === "/api/settings/grade-levels?section_view=active") return { ok: true, status: 200, json: async () => ({ data: [{ id: "grade-4", name: "Grade 4", sortOrder: 4, active: true, sections: [] }] }) };
       if (url === "/api/settings/finance/fees/schedule-1/items" && options?.method === "POST") return { ok: true, status: 201, json: async () => ({ data: { id: "fee-2" } }) };
       if (url === "/sanctum/csrf-cookie") return { ok: true, status: 204, json: async () => ({}) };
       throw new Error(`Unexpected request: ${url}`);
@@ -146,11 +178,13 @@ describe("live finance settings", () => {
   });
 
   it("uses a general API error when finance settings cannot be loaded", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+    vi.stubGlobal("fetch", vi.fn().mockImplementation((url: string) => Promise.resolve(url === "/api/settings/grade-levels?section_view=active"
+      ? { ok: true, status: 200, json: async () => ({ data: [{ id: "grade-4", name: "Grade 4", sortOrder: 4, active: true, sections: [] }] }) }
+      : {
       ok: false,
       status: 500,
       json: async () => ({}),
-    }));
+    })));
     renderSettings("fees");
 
     expect(await screen.findByRole("alert")).toHaveTextContent("The request could not be completed. Please try again.");

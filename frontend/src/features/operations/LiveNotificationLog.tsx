@@ -32,7 +32,7 @@ function filtersFromSearch(search: string): Filters {
 }
 
 export function LiveNotificationLog({ user, workspaceSwitch }: { user: AuthenticatedUser; workspaceSwitch?: ReactNode }) {
-  const canRetry = can(user, "notification.retry") && import.meta.env.VITE_REMINDER_DELIVERY_ENABLED === "true";
+  const canRetry = can(user, "notification.retry");
   const [selectedEntry, setSelectedEntry] = useState<NotificationLogEntry | null>(null);
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -77,7 +77,7 @@ export function LiveNotificationLog({ user, workspaceSwitch }: { user: Authentic
       <p className="mt-1 text-sm text-text-secondary">Review persisted email and SMS attempts. A queued status records an application entry and does not confirm delivery.</p>
     </div>
     {workspaceSwitch}
-    {can(user, "notification.retry") && !canRetry && <p role="status" className="mb-3 text-sm text-text-secondary">Reminder retry is unavailable until delivery policies are approved.</p>}
+    {canRetry && logs.data && logs.data.availableReminderChannels.length === 0 && <p role="status" className="mb-3 text-sm text-text-secondary">{logs.data.reminderUnavailableReason ?? "No outbound provider is configured on the server."}</p>}
     <Card className="p-0">
       <div className="border-b border-border px-5 py-3"><TableFilters embedded scope="Notification log" defaults={notificationFilterDefaults} draft={tableFilters.draft} applied={tableFilters.applied} search={{ key: "student", label: "Student name or number" }} fields={[
       { key: "status", label: "Status", type: "select", options: [{ value: "", label: "All statuses" }, { value: "queued", label: "Queued" }, { value: "sent", label: "Sent" }, { value: "failed", label: "Failed" }, { value: "not_sent", label: "Not sent" }] },
@@ -97,7 +97,7 @@ export function LiveNotificationLog({ user, workspaceSwitch }: { user: Authentic
           <td className="px-3 py-2">{entry.status.replace(/_/g, " ")}</td>
           <td className="px-3 py-2">{entry.attempts}</td>
           <td className="max-w-sm whitespace-normal px-3 py-2">{entry.failureReason ?? (entry.sentAt ? `Sent ${formatTimestamp(entry.sentAt)}` : entry.status === "queued" ? "Awaiting provider delivery confirmation" : "—")}</td>
-          <td className="px-3 py-2"><TableActionGroup><TableActionButton icon={Eye} label="View entry" variant="secondary" onClick={() => setSelectedEntry(entry)} />{canRetry && entry.type === "reminder" && entry.status === "failed" && <TableActionButton icon={RotateCw} label={retryMutation.isPending ? "Retrying…" : "Retry"} variant="secondary" disabled={retryMutation.isPending} onClick={() => { if (window.confirm("Retry this failed reminder?")) retryMutation.mutate(entry.id); }} />}</TableActionGroup></td>
+          <td className="px-3 py-2"><TableActionGroup><TableActionButton icon={Eye} label="View entry" variant="secondary" onClick={() => setSelectedEntry(entry)} />{canRetry && entry.type === "reminder" && entry.status === "failed" && logs.data.availableReminderChannels.includes(entry.channel as "email" | "sms") && <TableActionButton icon={RotateCw} label={retryMutation.isPending ? "Retrying…" : "Retry"} variant="secondary" disabled={retryMutation.isPending} onClick={() => { if (window.confirm("Retry this failed reminder?")) retryMutation.mutate(entry.id); }} />}</TableActionGroup></td>
         </tr>)}</tbody>
       </table>
       {retryMutation.isError && <p className="px-4 py-3 text-sm text-status-error" role="alert">{retryMutation.error.message}</p>}

@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleOff, Pencil } from "lucide-react";
 import {
   createFinanceFeeItem,
+  createFirstFinanceFeeItem,
   deactivateFinanceFeeItem,
   listFinanceFeeSchedules,
   listFinancePaymentPlans,
@@ -11,6 +12,7 @@ import {
   type FeeItemInput,
   type FinanceFeeSchedule,
 } from "@/api/financeSettingsApi";
+import { listGradeLevels } from "@/api/schoolStructureApi";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { DropdownSelect } from "@/components/ui/DropdownSelect";
@@ -128,26 +130,38 @@ function FeeItemEditorDialog({
 
 function FeeSchedulesTable({
   schedules,
+  grades,
   editable,
   onAdd,
+  onAddGrade,
   onEdit,
   onDeactivate,
   isDeactivating,
 }: {
   schedules: FinanceFeeSchedule[];
+  grades: { id: string; name: string }[];
   editable: boolean;
   onAdd: (schedule: FinanceFeeSchedule) => void;
+  onAddGrade: (grade: { id: string; name: string }) => void;
   onEdit: (schedule: FinanceFeeSchedule, item: FinanceFeeSchedule["items"][number]) => void;
   onDeactivate: (item: FinanceFeeSchedule["items"][number]) => void;
   isDeactivating: boolean;
 }) {
-  const [selectedScheduleId, setSelectedScheduleId] = useState("");
-  const selectedSchedule = schedules.find((schedule) => schedule.id === selectedScheduleId) ?? schedules[0];
-  if (schedules.length === 0) return <EmptyState message="No fee schedules are configured." />;
+  const [selectedGrade, setSelectedGrade] = useState("");
+  const initialGrade = grades.find((grade) => schedules.some((schedule) => schedule.gradeLevel === grade.name)) ?? grades[0];
+  const effectiveGrade = grades.find((grade) => grade.id === selectedGrade) ?? initialGrade;
+  const selectedGradeName = effectiveGrade?.name;
+  const selectedSchedule = schedules.find((schedule) => schedule.gradeLevel === selectedGradeName);
+  const options = grades.map((grade) => ({ value: grade.id, label: grade.name }));
+  if (grades.length === 0) return <EmptyState message="No grade levels are configured." />;
 
   return <div className="space-y-4">
-    <div className="max-w-sm"><label className="block text-sm font-medium" htmlFor="fee-grade-selector">Grade level</label><DropdownSelect id="fee-grade-selector" aria-label="Grade level" value={selectedSchedule?.id ?? ""} options={schedules.map((schedule) => ({ value: schedule.id, label: `${schedule.gradeLevel} · ${schedule.schoolYear}` }))} onChange={setSelectedScheduleId} className="mt-1 w-full" align="start" /></div>
+    <div className="max-w-sm"><label className="block text-sm font-medium" htmlFor="fee-grade-selector">Grade level</label><DropdownSelect id="fee-grade-selector" aria-label="Grade level" value={effectiveGrade!.id} options={options} onChange={setSelectedGrade} className="mt-1 w-full" align="start" /></div>
     {selectedSchedule && <FeeScheduleCard schedule={selectedSchedule} editable={editable} onAdd={onAdd} onEdit={onEdit} onDeactivate={onDeactivate} isDeactivating={isDeactivating} />}
+    {!selectedSchedule && <Card className="flex flex-wrap items-center justify-between gap-3 p-5">
+      <div><h2 className="text-base font-semibold text-text-primary">{selectedGradeName}</h2><p className="mt-1 text-sm text-text-secondary">No fee schedule is configured for the current school year.</p></div>
+      {editable && <Button type="button" size="sm" onClick={() => onAddGrade(effectiveGrade!)}>Add fee item</Button>}
+    </Card>}
   </div>;
 }
 
@@ -216,10 +230,15 @@ export function LiveFinanceSettingsPage({
   editable: boolean;
 }) {
   const queryClient = useQueryClient();
-  const [editing, setEditing] = useState<{ schedule: FinanceFeeSchedule; item?: FinanceFeeSchedule["items"][number] } | null>(null);
+  const [editing, setEditing] = useState<{ schedule: FinanceFeeSchedule; item?: FinanceFeeSchedule["items"][number]; gradeLevelId?: string } | null>(null);
   const fees = useQuery({
     queryKey: ["finance-settings", "fees"],
     queryFn: listFinanceFeeSchedules,
+    enabled: section === "fees",
+  });
+  const grades = useQuery({
+    queryKey: ["school-structure", "grades", "active"],
+    queryFn: () => listGradeLevels("active"),
     enabled: section === "fees",
   });
   const plans = useQuery({
@@ -228,9 +247,11 @@ export function LiveFinanceSettingsPage({
     enabled: section === "plans",
   });
   const saveFeeItem = useMutation({
-    mutationFn: ({ schedule, item, input }: { schedule: FinanceFeeSchedule; item?: FinanceFeeSchedule["items"][number]; input: FeeItemInput }) => item
+    mutationFn: ({ schedule, item, gradeLevelId, input }: { schedule: FinanceFeeSchedule; item?: FinanceFeeSchedule["items"][number]; gradeLevelId?: string; input: FeeItemInput }) => item
       ? reviseFinanceFeeItem(item.id, input)
-      : createFinanceFeeItem(schedule.id, input),
+      : gradeLevelId
+        ? createFirstFinanceFeeItem(gradeLevelId, input)
+        : createFinanceFeeItem(schedule.id, input),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["finance-settings", "fees"] });
       setEditing(null);
@@ -253,17 +274,20 @@ export function LiveFinanceSettingsPage({
     {section === "fees" && <>
       {fees.isPending && <LoadingState message="Loading fee schedules…" layout="table" columns={4} />}
       {fees.isError && <ErrorState message={fees.error.message} onRetry={() => void fees.refetch()} />}
-      {fees.data && <FeeSchedulesTable
+      {grades.isError && !fees.isError && <ErrorState message={grades.error.message} onRetry={() => void grades.refetch()} />}
+      {fees.data && grades.data && <FeeSchedulesTable
         schedules={fees.data}
+        grades={grades.data}
         editable={editable}
         onAdd={(schedule) => setEditing({ schedule })}
+        onAddGrade={(grade) => setEditing({ gradeLevelId: grade.id, schedule: { id: "", schoolYear: "Current school year", gradeLevel: grade.name, name: `${grade.name} fees`, active: true, items: [] } })}
         onEdit={(schedule, item) => setEditing({ schedule, item })}
         onDeactivate={handleDeactivate}
         isDeactivating={deactivateFeeItem.isPending}
       />}
       {deactivateFeeItem.isError && <p role="alert" className="mt-3 text-sm text-status-error">{deactivateFeeItem.error.message}</p>}
       {editing && <FeeItemEditorDialog
-        key={`${editing.schedule.id}-${editing.item?.id ?? "new"}`}
+        key={`${editing.schedule.id || editing.gradeLevelId}-${editing.item?.id ?? "new"}`}
         schedule={editing.schedule}
         item={editing.item}
         isSaving={saveFeeItem.isPending}

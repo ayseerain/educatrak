@@ -90,8 +90,6 @@ function MockStudentImportPrototype() {
       <PageHeader
         title="Import Student List"
         description="Upload the complete current-enrollment masterlist. No student records change during file selection."
-        backTo="/students"
-        backLabel="Back to students"
       />
 
       <div className="space-y-4">
@@ -194,6 +192,7 @@ export function StudentImportPage() {
 
 function LiveStudentImportPage() {
   const fileInput = useRef<HTMLInputElement>(null);
+  const confirmButtonRef = useRef<HTMLButtonElement>(null);
   const queryClient = useQueryClient();
   const [file, setFile] = useState<File | null>(null);
   const [sheets, setSheets] = useState<StudentImportSheet[]>([]);
@@ -352,7 +351,7 @@ function LiveStudentImportPage() {
 
   return (
     <div className="mx-auto w-full max-w-6xl">
-      <PageHeader title="Import Student List" description="Preview a complete current-enrollment masterlist, then confirm the changes to apply." backTo="/students" />
+      <PageHeader title="Import Student List" description="Preview a complete current-enrollment masterlist, then confirm the changes to apply." />
       {error && <p className="mb-4 rounded-md bg-status-error/10 px-4 py-3 text-sm text-status-error" role="alert">{error}</p>}
       {result && (
         <Card aria-live="polite" role="status" className="mb-5 space-y-3">
@@ -438,7 +437,7 @@ function LiveStudentImportPage() {
 
             <Card className="flex flex-wrap items-center justify-between gap-3 p-5">
               <p className="max-w-2xl text-sm text-text-secondary">Import applies valid rows. Blocked rows remain unchanged. The server will recheck this preview before saving.</p>
-              <Button type="button" disabled={applying || (preview.summary.valid === 0 && selectedMissing.size === 0)} onClick={() => setConfirmOpen(true)}><Check aria-hidden="true" className="size-4" />Review and confirm import</Button>
+              <Button ref={confirmButtonRef} type="button" disabled={applying || (preview.summary.valid === 0 && selectedMissing.size === 0)} onClick={() => setConfirmOpen(true)}><Check aria-hidden="true" className="size-4" />Review and confirm import</Button>
             </Card>
           </section>
         ) : (
@@ -449,7 +448,7 @@ function LiveStudentImportPage() {
       <Dialog.Root open={confirmOpen} onOpenChange={(open) => { if (!applying) setConfirmOpen(open); }}>
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-50 bg-text-primary/40" />
-          <Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[min(32rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-md bg-white p-5 shadow-raised focus:outline-none">
+          <Dialog.Content onCloseAutoFocus={(event) => { event.preventDefault(); confirmButtonRef.current?.focus(); }} className="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[min(32rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-md bg-white p-5 shadow-raised focus:outline-none">
             <Dialog.Title className="text-lg font-semibold text-text-primary">Confirm student list import</Dialog.Title>
             <Dialog.Description className="mt-1 text-sm text-text-secondary">The Live API will apply the following changes to current student records.</Dialog.Description>
             {preview && <dl className="mt-4 grid grid-cols-2 gap-2 text-sm">{[["Create", preview.summary.new], ["Update grade/section", preview.summary.updated], ["Reactivate", preview.summary.reactivated], ["Mark Inactive", selectedMissing.size], ["Unchanged", preview.summary.unchanged], ["Blocked / skipped", preview.summary.blocked]].map(([label, count]) => <div key={label} className="flex justify-between gap-3 border-b border-border py-2"><dt className="text-text-secondary">{label}</dt><dd className="font-semibold tabular-nums text-text-primary">{count}</dd></div>)}</dl>}

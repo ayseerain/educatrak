@@ -33,7 +33,7 @@ return [
     ],
 
     'reminders' => [
-        'enabled' => env('REMINDER_DELIVERY_ENABLED', false),
+        'daily_recipient_limit' => (int) env('REMINDER_DAILY_RECIPIENT_LIMIT', 50),
     ],
 
     'twilio' => [

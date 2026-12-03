@@ -6,7 +6,7 @@
 
 ## Decision
 
-Implement `/students/import` for the Live API only. Keep the existing MockDB file-selection prototype and its data behavior unchanged. Do not fall back to MockDB when a Live API request fails. Do not change the separate opening-balance ledger import.
+Implement the student masterlist import as a standalone Registrar page at `/student-import` for both the Live API workflow and the existing MockDB file-selection prototype. Keep its existing data behavior unchanged. Do not fall back to MockDB when a Live API request fails. Do not change the separate opening-balance ledger import. The former `/students/import` UI path redirects to `/student-import`.
 
 Accept CSV and XLSX. Use the pinned `read-excel-file` browser parser for XLSX; parse CSV locally. Files are limited to 10 MiB and 5,000 data rows per worksheet. When a workbook has multiple non-empty worksheets, require the Registrar to select one. Do not infer missing LRN digits from numeric spreadsheet cells; LRNs must be exactly 12 digits and stored as text to preserve leading zeroes.
 

@@ -734,6 +734,13 @@ describe("operational page navigation", () => {
     expect(screen.getByText("Overdue")).toBeInTheDocument();
   });
 
+  it("keeps the student import link off the Students page", () => {
+    render(<MemoryRouter><StudentsPage user={registrar} /></MemoryRouter>);
+
+    expect(screen.getByRole("link", { name: "Add student" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /import/i })).not.toBeInTheDocument();
+  });
+
   it("filters student search by the beginning of the student name", async () => {
     const user = userEvent.setup();
 
@@ -1228,6 +1235,21 @@ describe("operational page navigation", () => {
     }
   });
 
+  it("shows Registrar student import as a standalone Import page", () => {
+    const originalDataSource = import.meta.env.VITE_DATA_SOURCE;
+    vi.stubEnv("VITE_DATA_SOURCE", "live");
+    const navigation = render(<MemoryRouter initialEntries={["/student-import"]}><Sidebar user={registrar} onLogout={() => undefined} onRoleChange={() => undefined} /></MemoryRouter>);
+
+    const importLink = screen.getByRole("link", { name: "Import" });
+    expect(importLink).toHaveAttribute("href", "/student-import");
+    expect(importLink).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Students" })).not.toHaveAttribute("aria-current");
+    expect(screen.queryByRole("link", { name: "Import Student List" })).not.toBeInTheDocument();
+
+    navigation.unmount();
+    vi.stubEnv("VITE_DATA_SOURCE", originalDataSource);
+  });
+
   it("uses role-specific payment page names", () => {
     const cashierPage = render(<MemoryRouter><PaymentsPage user={cashier} /></MemoryRouter>);
     expect(screen.getByRole("heading", { name: "Payments" })).toBeInTheDocument();
@@ -1240,7 +1262,7 @@ describe("operational page navigation", () => {
   it("shows grade, section, and a prominent email status on the MockDB payment detail", () => {
     render(<MemoryRouter initialEntries={["/payments/mock-payment-4"]}><Routes><Route path="/payments/:id" element={<PaymentsPage user={cashier} detail />} /></Routes></MemoryRouter>);
 
-    expect(screen.getByText("Grade 7 · Olive")).toBeInTheDocument();
+    expect(screen.getByText("Grade 7 · Section A")).toBeInTheDocument();
     const emailMetric = screen.getByText("Email status").parentElement;
     expect(emailMetric).not.toBeNull();
     expect(within(emailMetric!).getByText("Queued").parentElement).toHaveClass("text-lg", "font-semibold");

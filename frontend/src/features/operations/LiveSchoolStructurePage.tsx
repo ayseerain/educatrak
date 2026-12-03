@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Archive, Pencil, Plus, RotateCcw } from "lucide-react";
+import { Archive, ChevronDown, Pencil, Plus, RotateCcw } from "lucide-react";
 import { CashierApiError } from "@/api/cashierApi";
 import {
   createExamPeriod,
@@ -252,12 +252,18 @@ function TransitionDialog({ spec, onClose, onSuccess }: { spec: TransitionSpec; 
 }
 
 function SchoolYearCard({ year, editable, open, confirm }: { year: SchoolYear; editable: boolean; open: (spec: FormDialogSpec) => void; confirm: (spec: TransitionSpec) => void }) {
+  const [expanded, setExpanded] = useState(year.current);
   const terms = [...year.terms].sort((left, right) => left.sequence - right.sequence);
+  const detailsId = `school-year-details-${year.id}`;
   return <Card className="overflow-x-auto">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div>
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className="text-base font-semibold text-text-primary">{year.label}</h3>
+          <h3 className="text-base font-semibold text-text-primary">
+            <button type="button" className="inline-flex cursor-pointer items-center gap-2 rounded-sm text-left hover:text-brand-green-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-green-dark" aria-expanded={expanded} aria-controls={detailsId} onClick={() => setExpanded((value) => !value)}>
+              <span>{year.label}</span><ChevronDown aria-hidden="true" size={16} className={`transition-transform duration-150 motion-reduce:transition-none ${expanded ? "rotate-180" : ""}`} />
+            </button>
+          </h3>
           {year.current && <StatusBadge status="current" />}
           {year.archivedAt && <StatusBadge status="archived" />}
         </div>
@@ -286,6 +292,7 @@ function SchoolYearCard({ year, editable, open, confirm }: { year: SchoolYear; e
         })}>{year.archivedAt ? "Restore" : "Archive"}</Button>}
       </div>}
     </div>
+    <div id={detailsId} hidden={!expanded}>
     {terms.length === 0
       ? <p className="mt-4 text-sm text-text-secondary">No terms are configured for this school year.</p>
       : <table className="mt-4 w-full min-w-[640px] border-collapse text-left text-sm">
@@ -321,6 +328,7 @@ function SchoolYearCard({ year, editable, open, confirm }: { year: SchoolYear; e
             </TableActionGroup></td>}
           </tr>)}</tbody>
         </table>}
+    </div>
   </Card>;
 }
 

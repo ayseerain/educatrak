@@ -65,7 +65,7 @@ export function Shell({ user, onLogout, onRoleChange, children }: ShellProps) {
           <LiveClock />
           {import.meta.env.DEV && user.role === "cashier" && <div className="ml-auto"><BusinessDateSimulator /></div>}
         </header>
-        <main id="main-content" className="min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-8">
+        <main id="main-content" className="min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-6 sm:px-8">
           {children}
         </main>
       </div>

@@ -14,6 +14,43 @@ class FinanceSettingsMutationTest extends TestCase
 {
     use LazilyRefreshDatabase;
 
+    public function test_accounting_can_create_the_first_fee_item_for_a_grade_without_a_schedule(): void
+    {
+        $accounting = User::factory()->create(['role' => UserRole::Accounting]);
+        $schoolYearId = DB::table('school_years')->insertGetId([
+            'label' => 'SY first-fee sample',
+            'starts_on' => '2026-06-01',
+            'ends_on' => '2027-05-31',
+            'is_current' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $gradeId = (int) DB::table('grade_levels')->where('name', 'Grade 6')->value('id');
+
+        $created = $this->actingAs($accounting)->postJson("/api/settings/finance/grades/{$gradeId}/fee-items", [
+            'name' => 'Tuition (sample)',
+            'category' => 'tuition',
+            'amount_cents' => 125_000,
+            'required' => true,
+        ]);
+
+        $created->assertCreated()
+            ->assertJsonPath('data.name', 'Tuition (sample)')
+            ->assertJsonPath('data.updatedAccountCount', 0);
+        $scheduleId = (int) DB::table('fee_items')->where('id', $created->json('data.id'))->value('fee_schedule_id');
+        $this->assertDatabaseHas('fee_schedules', [
+            'id' => $scheduleId,
+            'school_year_id' => $schoolYearId,
+            'grade_level_id' => $gradeId,
+            'name' => 'Grade 6 fees',
+            'active' => true,
+        ]);
+
+        $this->actingAs($accounting)->getJson('/api/settings/finance/fees')
+            ->assertOk()
+            ->assertJsonPath('data.0.gradeLevel', 'Grade 6');
+    }
+
     public function test_accounting_synchronizes_new_fees_while_preserving_existing_account_fee_snapshots_on_revision(): void
     {
         $accounting = User::factory()->create(['role' => UserRole::Accounting]);
@@ -243,27 +280,34 @@ class FinanceSettingsMutationTest extends TestCase
         ]);
         $firstAccountId = $this->createBillingAccountWithFeeSnapshot($accounting, $scheduleId, null);
         $secondAccountId = $this->createBillingAccountWithFeeSnapshot($accounting, $secondScheduleId, null);
+        $activeGradeCount = DB::table('grade_levels')->where('active', true)->count();
 
         $created = $this->actingAs($accounting)->postJson("/api/settings/finance/fees/{$scheduleId}/items", [
             'name' => 'Materials (sample)', 'category' => 'other', 'amount_cents' => 1_000, 'required' => false, 'apply_to_all' => true,
         ])->assertCreated();
         $created->assertJsonPath('data.updatedAccountCount', 2);
 
-        $this->assertDatabaseCount('fee_items', 2);
+        $this->assertDatabaseCount('fee_items', $activeGradeCount);
+        $this->assertDatabaseCount('fee_schedules', $activeGradeCount);
+        $this->assertSame($activeGradeCount, DB::table('fee_items')
+            ->join('fee_schedules', 'fee_schedules.id', '=', 'fee_items.fee_schedule_id')
+            ->where('fee_schedules.school_year_id', $schoolYearId)
+            ->where('fee_items.name', 'Materials (sample)')
+            ->count());
         $this->assertDatabaseHas('billing_account_items', ['billing_account_id' => $firstAccountId, 'name' => 'Materials (sample)', 'amount_cents' => 1_000]);
         $this->assertDatabaseHas('billing_account_items', ['billing_account_id' => $secondAccountId, 'name' => 'Materials (sample)', 'amount_cents' => 1_000]);
         $this->assertDatabaseCount('installments', 2);
         $this->actingAs($accounting)->postJson("/api/settings/finance/fees/{$scheduleId}/items", [
             'name' => 'materials (SAMPLE)', 'category' => 'other', 'amount_cents' => 1_000, 'required' => false, 'apply_to_all' => true,
         ])->assertUnprocessable();
-        $this->assertDatabaseCount('fee_items', 2);
+        $this->assertDatabaseCount('fee_items', $activeGradeCount);
 
         $this->actingAs($accounting)->patchJson('/api/settings/finance/fee-items/'.$created->json('data.id'), [
             'name' => 'Materials revised (sample)', 'category' => 'other', 'amount_cents' => 1_500, 'required' => true, 'apply_to_all' => true,
         ])->assertOk();
 
-        $this->assertDatabaseCount('fee_items', 4);
-        $this->assertSame(2, DB::table('fee_items')->where('name', 'Materials revised (sample)')->where('active', true)->count());
+        $this->assertDatabaseCount('fee_items', $activeGradeCount * 2);
+        $this->assertSame($activeGradeCount, DB::table('fee_items')->where('name', 'Materials revised (sample)')->where('active', true)->count());
         $this->assertDatabaseCount('billing_account_items', 2);
         $this->assertDatabaseCount('installments', 2);
     }

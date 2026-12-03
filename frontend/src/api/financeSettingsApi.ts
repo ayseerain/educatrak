@@ -101,6 +101,19 @@ export async function createFinanceFeeItem(scheduleId: string, input: FeeItemInp
   });
 }
 
+export async function createFirstFinanceFeeItem(gradeLevelId: string, input: FeeItemInput): Promise<void> {
+  await request(`/settings/finance/grades/${encodeURIComponent(gradeLevelId)}/fee-items`, {
+    method: "POST",
+    body: JSON.stringify({
+      name: input.name,
+      category: input.category,
+      amount_cents: input.amountCents,
+      required: input.required,
+      apply_to_all: input.applyToAll,
+    }),
+  });
+}
+
 export async function reviseFinanceFeeItem(feeItemId: string, input: FeeItemInput): Promise<void> {
   await request(`/settings/finance/fee-items/${encodeURIComponent(feeItemId)}`, {
     method: "PATCH",

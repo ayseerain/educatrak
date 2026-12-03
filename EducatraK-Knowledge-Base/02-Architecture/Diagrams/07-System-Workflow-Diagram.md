@@ -49,7 +49,7 @@ flowchart TD
 
 | Workflow | Verified path | Negative/result path | Classification |
 |---|---|---|---|
-| Student masterlist | Registrar opens `/students/import`, selects `.csv`/`.xlsx` | Wrong type/empty file reports error; valid selection does **not** parse, preview, reconcile, or write | Bounded Phase 1 UI |
+| Student masterlist | Registrar opens standalone `/student-import`, selects `.csv`/`.xlsx` | Wrong type/empty file reports error; valid selection does **not** parse, preview, reconcile, or write | Bounded Phase 1 UI |
 | Financial ledger import | `/import` frontend placeholder route exists | `import.run` is granted to no role; no backend endpoint found | Approved scope, not implemented |
 | Reminder delivery | Eligible reminder requests create log then call email/Twilio if feature enabled | Disabled policy returns 503; missing contact becomes `not_sent`; uncertain response remains queued; provider failure becomes failed | Code-backed but operationally fail-closed |
 | Cashier close-out | Cashier enters counted cash; system totals cash; variance requires reason | Existing business-date close-out returns locked error | Verified API/action |

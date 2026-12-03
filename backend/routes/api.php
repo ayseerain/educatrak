@@ -94,6 +94,8 @@ Route::middleware('web')->group(function (): void {
                 ->middleware('capability:settings.finance.view');
             Route::post('/settings/finance/fees/{feeSchedule}/items', [FinanceSettingsController::class, 'storeFeeItem'])
                 ->middleware('capability:settings.finance.manage');
+            Route::post('/settings/finance/grades/{gradeLevel}/fee-items', [FinanceSettingsController::class, 'storeFirstFeeItem'])
+                ->middleware('capability:settings.finance.manage');
             Route::patch('/settings/finance/fee-items/{feeItem}', [FinanceSettingsController::class, 'reviseFeeItem'])
                 ->middleware('capability:settings.finance.manage');
             Route::post('/settings/finance/fee-items/{feeItem}/deactivate', [FinanceSettingsController::class, 'deactivateFeeItem'])

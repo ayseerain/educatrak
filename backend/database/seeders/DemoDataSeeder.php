@@ -37,6 +37,14 @@ class DemoDataSeeder extends Seeder
             $this->staff('sample.auditor', 'Auditor', UserRole::Auditor);
             $this->staff('sample.registrar', 'Registrar', UserRole::Registrar);
             CanonicalGradeLevels::ensure();
+            foreach (GradeLevel::query()->orderBy('sort_order')->get() as $gradeLevel) {
+                foreach (['Section A', 'Section B', 'Section C'] as $name) {
+                    Section::query()->updateOrCreate(
+                        ['grade_level_id' => $gradeLevel->id, 'name' => $name],
+                        ['active' => true, 'archived_at' => null],
+                    );
+                }
+            }
 
             $schoolYear = SchoolYear::query()->updateOrCreate(
                 ['label' => 'SY 2026-2027'],
@@ -74,9 +82,9 @@ class DemoDataSeeder extends Seeder
             }
 
             foreach ([
-                ['lrn' => '910000000001', 'name' => 'Amara Villanueva (sample)', 'grade' => 'Grade 7', 'section' => 'Olive', 'balance' => 125_000, 'total' => 1_250_000, 'paid' => 1_125_000, 'status' => 'due_soon', 'email' => 'amara.guardian@example.test'],
-                ['lrn' => '910000000002', 'name' => 'Basil Mercado (sample)', 'grade' => 'Grade 8', 'section' => 'Maple', 'balance' => 420_000, 'total' => 1_000_000, 'paid' => 580_000, 'status' => 'due_soon', 'email' => 'basil.guardian@example.test'],
-                ['lrn' => '910000000003', 'name' => 'Cora Navarro (sample)', 'grade' => 'Grade 9', 'section' => 'Pine', 'balance' => 850_000, 'total' => 1_500_000, 'paid' => 650_000, 'status' => 'overdue', 'email' => null],
+                ['lrn' => '910000000001', 'name' => 'Amara Villanueva (sample)', 'grade' => 'Grade 7', 'section' => 'Section A', 'balance' => 125_000, 'total' => 1_250_000, 'paid' => 1_125_000, 'status' => 'due_soon', 'email' => 'amara.guardian@example.test'],
+                ['lrn' => '910000000002', 'name' => 'Basil Mercado (sample)', 'grade' => 'Grade 8', 'section' => 'Section B', 'balance' => 420_000, 'total' => 1_000_000, 'paid' => 580_000, 'status' => 'due_soon', 'email' => 'basil.guardian@example.test'],
+                ['lrn' => '910000000003', 'name' => 'Cora Navarro (sample)', 'grade' => 'Grade 9', 'section' => 'Section C', 'balance' => 850_000, 'total' => 1_500_000, 'paid' => 650_000, 'status' => 'overdue', 'email' => null],
             ] as $demoStudent) {
                 $grade = GradeLevel::query()->where('name', $demoStudent['grade'])->firstOrFail();
                 $section = Section::query()->updateOrCreate(
@@ -120,6 +128,15 @@ class DemoDataSeeder extends Seeder
                 $this->installments($account, $demoStudent['total'], $demoStudent['paid'], $demoStudent['status']);
 
             }
+            Section::query()
+                ->whereNotIn('name', ['Section A', 'Section B', 'Section C'])
+                ->whereNull('archived_at')
+                ->get()
+                ->each(function (Section $section): void {
+                    if (! Student::query()->where('section_id', $section->id)->exists()) {
+                        $section->forceFill(['archived_at' => now()])->save();
+                    }
+                });
         });
     }
 

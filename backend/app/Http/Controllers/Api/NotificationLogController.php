@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\NotificationLog;
+use App\Support\ReminderDeliveryPolicy;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -27,7 +28,7 @@ class NotificationLogController extends Controller
             ->when(isset($filters['date_from']), fn ($query) => $query->where('created_at', '>=', CarbonImmutable::parse($filters['date_from'], 'Asia/Manila')->startOfDay()->utc()))
             ->when(isset($filters['date_to']), fn ($query) => $query->where('created_at', '<', CarbonImmutable::parse($filters['date_to'], 'Asia/Manila')->addDay()->startOfDay()->utc()))
             ->when(isset($filters['student']) && trim($filters['student']) !== '', fn ($query) => $query->whereHas('student', function ($students) use ($filters): void {
-                $term = '%' . trim($filters['student']) . '%';
+                $term = '%'.trim($filters['student']).'%';
                 $students->where('full_name', 'like', $term)->orWhere('lrn', 'like', $term);
             }))
             ->latest('created_at')
@@ -56,6 +57,8 @@ class NotificationLogController extends Controller
                 'lastPage' => $logs->lastPage(),
                 'total' => $logs->total(),
                 'perPage' => $logs->perPage(),
+                'availableReminderChannels' => ReminderDeliveryPolicy::availableChannels(),
+                'reminderUnavailableReason' => ReminderDeliveryPolicy::unavailableReason(),
             ],
         ]);
     }

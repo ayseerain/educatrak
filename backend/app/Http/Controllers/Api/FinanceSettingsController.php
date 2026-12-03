@@ -8,7 +8,9 @@ use App\Actions\ReviseFeeItemAction;
 use App\Http\Controllers\Controller;
 use App\Models\FeeItem;
 use App\Models\FeeSchedule;
+use App\Models\GradeLevel;
 use App\Models\PaymentPlan;
+use App\Models\SchoolYear;
 use App\Services\AuditLogger;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
@@ -247,6 +249,55 @@ class FinanceSettingsController extends Controller
         return response()->json(['data' => [...$this->feeItemData($feeItem), 'updatedAccountCount' => $updatedAccountCount]], 201);
     }
 
+    public function storeFirstFeeItem(Request $request, GradeLevel $gradeLevel, ApplyFeeItemToBillingAccountsAction $applyFeeItemToBillingAccounts, AuditLogger $auditLogger): JsonResponse
+    {
+        $validated = $this->validatedFeeItem($request);
+        $currentYears = SchoolYear::query()->where('is_current', true)->get();
+        if ($currentYears->count() !== 1) {
+            abort(409, 'Exactly one current school year must be configured.');
+        }
+        $schoolYear = $currentYears->first();
+        if (! $gradeLevel->active) {
+            abort(422, 'Fee items can only be configured for an active grade level.');
+        }
+        $applyToAll = $request->boolean('apply_to_all');
+
+        [$feeItem, $updatedAccountCount] = DB::transaction(function () use ($request, $gradeLevel, $schoolYear, $applyFeeItemToBillingAccounts, $auditLogger, $validated, $applyToAll): array {
+            $schedule = FeeSchedule::query()
+                ->where('school_year_id', $schoolYear->id)
+                ->where('grade_level_id', $gradeLevel->id)
+                ->where('active', true)
+                ->lockForUpdate()
+                ->first();
+            if ($schedule === null) {
+                $schedule = new FeeSchedule;
+                $schedule->forceFill([
+                    'school_year_id' => $schoolYear->id,
+                    'grade_level_id' => $gradeLevel->id,
+                    'name' => "{$gradeLevel->name} fees",
+                    'active' => true,
+                ]);
+                $schedule->save();
+            }
+
+            $created = null;
+            $updatedAccountCount = 0;
+            foreach ($this->targetSchedules($schedule, $applyToAll) as $targetSchedule) {
+                $this->ensureFeeNameAvailable($targetSchedule, $validated['name']);
+                $item = $targetSchedule->items()->create([...$validated, 'active' => true, 'version' => 1]);
+                $updatedAccountCount += count($applyFeeItemToBillingAccounts->handle($targetSchedule, $item));
+                $auditLogger->record($request, 'finance.fee_item.created', $item, null, $this->feeItemData($item));
+                if ($targetSchedule->id === $schedule->id) {
+                    $created = $item;
+                }
+            }
+
+            return [$created, $updatedAccountCount];
+        });
+
+        return response()->json(['data' => [...$this->feeItemData($feeItem), 'updatedAccountCount' => $updatedAccountCount]], 201);
+    }
+
     public function reviseFeeItem(Request $request, FeeItem $feeItem, ApplyFeeItemToBillingAccountsAction $applyFeeItemToBillingAccounts, ReviseFeeItemAction $reviseFeeItem, AuditLogger $auditLogger): JsonResponse
     {
         $validated = $this->validatedFeeItem($request);
@@ -321,6 +372,28 @@ class FinanceSettingsController extends Controller
     /** @return Collection<int, FeeSchedule> */
     private function targetSchedules(FeeSchedule $feeSchedule, bool $applyToAll)
     {
+        if ($applyToAll) {
+            $configuredGradeIds = FeeSchedule::query()
+                ->where('school_year_id', $feeSchedule->school_year_id)
+                ->where('active', true)
+                ->pluck('grade_level_id')
+                ->all();
+
+            GradeLevel::query()
+                ->where('active', true)
+                ->whereNotIn('id', $configuredGradeIds)
+                ->orderBy('sort_order')
+                ->each(function (GradeLevel $gradeLevel) use ($feeSchedule): void {
+                    $schedule = new FeeSchedule;
+                    $schedule->forceFill([
+                        'school_year_id' => $feeSchedule->school_year_id,
+                        'grade_level_id' => $gradeLevel->id,
+                        'name' => "{$gradeLevel->name} fees",
+                        'active' => true,
+                    ])->save();
+                });
+        }
+
         return FeeSchedule::query()
             ->where('school_year_id', $feeSchedule->school_year_id)
             ->when(! $applyToAll, fn ($schedules) => $schedules->whereKey($feeSchedule->id))

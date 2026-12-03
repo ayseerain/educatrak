@@ -40,7 +40,6 @@ interface NavItem {
   end?: boolean;
   /** Shown only with the live API (the MockDB has no model for it). */
   liveOnly?: boolean;
-  parentTo?: string;
 }
 
 interface NavGroup {
@@ -128,7 +127,10 @@ const ROLE_NAV_GROUPS: Record<Role, NavGroup[]> = {
     },
     {
       label: en.nav.studentBilling,
-      items: [{ label: en.nav.students, to: "/students", capability: "student.view", icon: UsersRound }],
+      items: [
+        { label: en.nav.students, to: "/students", capability: "student.view", icon: UsersRound },
+        { label: "Import", to: "/student-import", capability: "student.edit", icon: FileUp, liveOnly: true },
+      ],
     },
   ],
 };
@@ -247,7 +249,6 @@ export function Sidebar({ user, collapsed = false, onToggleSidebar = () => undef
             </h2>
             <ul className={cn("flex gap-1 md:flex-col md:gap-1.5", collapsed && "md:items-center md:gap-1")}>
               {group.items.map((item) => {
-                const showNestedStyle = Boolean(item.parentTo && group.items.some((groupItem) => groupItem.to === item.parentTo));
                 const Icon = item.icon;
 
                 return (
@@ -262,7 +263,6 @@ export function Sidebar({ user, collapsed = false, onToggleSidebar = () => undef
                           // No color transition: the active fill swaps in one frame (a cross-fade read as a flicker).
                           "flex min-h-11 cursor-pointer items-center gap-3 whitespace-nowrap rounded-md px-3.5 text-sm font-medium text-text-primary hover:bg-surface md:whitespace-normal md:leading-5",
                           collapsed && "md:w-11 md:justify-center md:px-0",
-                          showNestedStyle && "ml-4 border-l border-border pl-4",
                           isActive &&
                             "bg-brand-green-dark font-semibold text-white shadow-raised hover:bg-brand-green-dark",
                         )
